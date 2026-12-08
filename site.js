@@ -70,6 +70,7 @@
   function setUpIndicators(groups) {
     const positions = new Map();
     let frame = 0;
+    let fontsReady = false;
 
     function place(group, item, allowSlide = true) {
       if (!item?.offsetWidth) {
@@ -101,7 +102,7 @@
     }
 
     function invalidate() {
-      if (!frame) frame = requestAnimationFrame(update);
+      if (fontsReady && !frame) frame = requestAnimationFrame(update);
     }
 
     const resize = new ResizeObserver(invalidate);
@@ -115,8 +116,10 @@
         attributeFilter: ["aria-current", "aria-selected", "aria-pressed", "hidden"],
       });
     }
-    document.fonts.ready.then(invalidate);
-    update();
+    document.fonts.ready.then(() => {
+      fontsReady = true;
+      update();
+    });
 
     const nav = document.querySelector(".site-nav");
     const currentLink = nav.querySelector('[aria-current="page"]');
@@ -135,7 +138,7 @@
     nav.addEventListener("click", event => {
       const link = event.target.closest("a[href]");
       if (!link || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-      if (link === currentLink || reducedMotion.matches) {
+      if (link === currentLink || !fontsReady || reducedMotion.matches) {
         resetNavigation();
         return;
       }
