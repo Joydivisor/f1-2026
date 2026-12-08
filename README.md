@@ -1,9 +1,82 @@
-# The Season I Won’t Forget
+# 2026 F1 赛季纪念册 · The Season I Won’t Forget
 
-Roger Gong’s 2026 Formula 1 season album, based on the Sequence Edition. The site has separate pages for the season narrative, engineering notebook, photo album, results archive and team radio. In Anatomy, you can open both wings on the full car or replay and scrub through the Macarena flip.
+[![License GPL v3](https://img.shields.io/badge/License-GPLv3-b83b3c.svg)](LICENSE)
+[![GitHub Pages](https://img.shields.io/badge/在线体验-GitHub_Pages-456181.svg)](https://joydivisor.github.io/f1-2026/)
+[![Pages deployment](https://github.com/Joydivisor/f1-2026/actions/workflows/pages/pages-build-deployment/badge.svg)](https://github.com/Joydivisor/f1-2026/actions/workflows/pages/pages-build-deployment)
 
-[Read the season album](https://joydivisor.github.io/f1-2026/)
+从巴塞罗那的季前试车读到阿布扎比的最后一圈。这本 Formula 1 赛季纪念册按章回顾 **23 站正赛**，收录 **26 组活动相册与 151 张照片**，并附有赛车拆解、积分走势和车队无线电。
 
-Open [index.html](index.html) to preview the site locally. GitHub Pages serves the static site from the root of the main branch.
+**[打开纪念册](https://joydivisor.github.io/f1-2026/)** · **[Joydivisor 个人主页](https://joydivisor.github.io/)** · **[English introduction](#english)** · **[反馈问题](https://github.com/Joydivisor/f1-2026/issues)**
 
-Photo, broadcast and technical sources are linked in the site. Typeface licences are in [assets/fonts](assets/fonts/).
+> 纪念册依据 Roger Gong 整理的《2026 F1 Season Memory Book》Sequence Edition 制作。
+
+![2026 F1 赛季纪念册首页，背景为夜间驶过亚斯码头赛道的 Red Bull 赛车](docs/season-preview.webp)
+
+## 可以怎样探索
+
+- **按章回读赛季**。从三次季前测试开始，沿时间顺序浏览 23 个比赛周末的赛记、领奖台结果和照片。
+- **动手看赛车**。Anatomy 有五项交互图解。可以拆开混合动力系统，也可以在全车模型上操作前后翼，看它们从 Corner Mode 切换到 Straight Mode。
+- **慢放后翼翻转**。用滑杆逐段观察 Ferrari、Red Bull 和 McLaren 的 Macarena 翻翼示意，并翻阅原册的 14 张技术图版。
+- **按比赛周末翻相册**。搜索分站或季前测试，打开大图后可用左右边缘的箭头或键盘方向键翻页。
+- **查赛果与积分**。移动积分图的滑杆可以回看争冠走势，也可展开分站赛果和最终排名。
+- **重听赛季里的声音**。从 Radio 页打开精选的车队通话片段和赛事来源。
+
+## 从这些时刻开始
+
+| 入口 | 地址 |
+| --- | --- |
+| 巴塞罗那季前试车 | [赛季开篇](https://joydivisor.github.io/f1-2026/season.html#winter) · [冬测相册](https://joydivisor.github.io/f1-2026/album.html#album-t01) |
+| 前后翼联动与翻转 | [全车 Straight Mode](https://joydivisor.github.io/f1-2026/anatomy.html) · [Macarena Effect](https://joydivisor.github.io/f1-2026/anatomy.html#macarena) |
+| 墨西哥城大奖赛 | [分站赛记](https://joydivisor.github.io/f1-2026/season.html#round-19) · [分站相册](https://joydivisor.github.io/f1-2026/album.html#album-r19) |
+| 阿布扎比收官战 | [收官赛记](https://joydivisor.github.io/f1-2026/season.html#round-23) · [收官相册](https://joydivisor.github.io/f1-2026/album.html#album-r23) |
+| 赛季档案 | [积分与赛果](https://joydivisor.github.io/f1-2026/archive.html) · [车队无线电](https://joydivisor.github.io/f1-2026/radio.html) |
+
+## 本地运行
+
+纯静态网页，使用 HTML、CSS 和 JavaScript。下载后可以直接打开 [index.html](index.html)，也可以在仓库根目录启动本地预览。
+
+```sh
+git clone https://github.com/Joydivisor/f1-2026.git
+cd f1-2026
+python -m http.server 8000
+```
+
+启动后打开 [http://localhost:8000](http://localhost:8000)。
+
+## 项目结构
+
+```text
+index.html                       纪念册封面
+season.html, album.html          赛季叙事与分站相册
+anatomy.html, engineering.js     工程笔记与交互图解
+archive.html, radio.html         积分、赛果、资料来源与车队无线电
+styles.css, site.js              全站样式与导航、翻图等交互
+assets/                          照片、技术图版、字体与标识
+docs/season-preview.webp          README 封面预览
+```
+
+## 素材与资料来源
+
+- **赛事与无线电**资料链接至 Formula 1 官方赛果、赛事报道和视频。技术章节另列 FIA 技术说明以及相关车队和厂商资料。[站内资料来源](https://joydivisor.github.io/f1-2026/archive.html#credits)
+- **摄影**来源包括 Formula 1 和 Audi Revolut F1 Team 的媒体资料库。相册卡片和大图预览均可跳到对应来源。[相册](https://joydivisor.github.io/f1-2026/album.html)
+- **字体**为 Tomorrow、Space Grotesk 与 IBM Plex Mono，许可文件随字体一同附上。[字体与许可](assets/fonts/)
+
+## 部署
+
+GitHub Pages 从 `main` 分支的仓库根目录发布。推送到 `main` 后，GitHub 的 Pages 工作流会更新网站。[部署记录](https://github.com/Joydivisor/f1-2026/actions/workflows/pages/pages-build-deployment)
+
+## 开源与参与
+
+本项目原创程序、界面与项目文档采用 **GNU General Public License v3.0 only（GPL-3.0-only）**。[完整许可证](LICENSE)
+
+赛事照片、原始技术图版、品牌标识与字体的权利和使用条件以各自来源及许可为准。欢迎通过 GitHub 提交页面问题、赛事资料更正或素材署名补充。[反馈问题](https://github.com/Joydivisor/f1-2026/issues)
+
+## English
+
+**The Season I Won’t Forget** is a 2026 Formula 1 yearbook adapted from the Sequence Edition. It follows **23 Grands Prix** in six chapters, with **151 photos across 26 event albums**, a results archive and a selection of team radio clips.
+
+In Anatomy, switch a full car between Corner Mode and Straight Mode, scrub the Macarena rear-wing flip, or explore the hybrid power unit and wing assemblies. The site runs as static HTML, CSS and JavaScript. For local preview, open `index.html` or run `python -m http.server 8000` from the repository root.
+
+Original software, interface and project documentation are licensed under **GPL-3.0-only**. Third-party materials retain their respective rights and terms. [Read the yearbook](https://joydivisor.github.io/f1-2026/) · [Source notes](https://joydivisor.github.io/f1-2026/archive.html#credits) · [License](LICENSE)
+
+Copyright © 2026 Joydivisor.
