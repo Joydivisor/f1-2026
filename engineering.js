@@ -645,7 +645,6 @@
   let displayedMode = 0;
   let frame = 0;
   let animation = 0;
-  let studyMotion;
   const current = () => studies[id];
   const state = () => states[id];
 
@@ -770,8 +769,6 @@
   }
 
   function selectStudy(next, writeHash = false) {
-    const previousIndex = tabs.findIndex(tab => tab.dataset.study === id);
-    const nextIndex = tabs.findIndex(tab => tab.dataset.study === next);
     id = next;
     cancelAnimationFrame(animation);
     displayedMode = state().mode;
@@ -797,14 +794,6 @@
     changeSpread();
     updateModes();
     updatePart();
-    if (nextIndex !== previousIndex && !lab.hidden && !reducedMotion.matches) {
-      const shift = Math.sign(nextIndex - previousIndex) * 10;
-      studyMotion?.cancel();
-      studyMotion = panel.animate([
-        { opacity: .43, transform: `translateX(${shift}px)` },
-        { opacity: 1, transform: "translateX(0)" },
-      ], { duration: 320, easing: "cubic-bezier(.22, 1, .36, 1)" });
-    }
   }
 
   function studyFromFragment() {

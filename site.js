@@ -44,32 +44,59 @@
   scheduleProgress();
 
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
-  const contentMotions = new WeakMap();
 
-  function slideIn(element, direction) {
-    if (!direction || reducedMotion.matches) return;
-    contentMotions.get(element)?.cancel();
-    const motion = element.animate([
-      { opacity: .35, transform: `translateX(${12 * direction}px)` },
-      { opacity: 1, transform: "translateX(0)" },
-    ], { duration: 340, easing: "cubic-bezier(.22, 1, .36, 1)" });
-    contentMotions.set(element, motion);
-  }
+  let linkPress;
+  document.addEventListener("dragstart", event => {
+    if (event.target.closest("a[href], img")) event.preventDefault();
+  });
+  document.addEventListener("pointerdown", event => {
+    const link = event.target.closest("a[href]");
+    linkPress = event.pointerType === "mouse" && event.button === 0 && link
+      ? { link, pointer: event.pointerId, x: event.clientX, y: event.clientY, dragged: false }
+      : undefined;
+  }, { capture: true, passive: true });
+  document.addEventListener("pointermove", event => {
+    if (!linkPress || linkPress.pointer !== event.pointerId || !(event.buttons & 1)) return;
+    if (Math.hypot(event.clientX - linkPress.x, event.clientY - linkPress.y) >= 8) linkPress.dragged = true;
+  }, { capture: true, passive: true });
+  document.addEventListener("click", event => {
+    if (event.detail > 0 && linkPress?.dragged && event.target.closest("a[href]") === linkPress.link) {
+      event.preventDefault();
+      event.stopPropagation();
+    }
+    linkPress = undefined;
+  }, true);
 
   function setUpIndicators(groups) {
+    const positions = new Map();
     let frame = 0;
+
+    function place(group, item, allowSlide = true) {
+      if (!item?.offsetWidth) {
+        group.removeAttribute("data-indicator");
+        group.removeAttribute("data-slide");
+        positions.delete(group);
+        return;
+      }
+      const rect = [item.offsetLeft, item.offsetTop, item.offsetWidth, item.offsetHeight];
+      const previous = positions.get(group);
+      const canSlide = allowSlide && previous?.item.parentElement === group && previous.item !== item && !reducedMotion.matches;
+      if (previous?.item === item && rect.every((value, index) => value === previous.rect[index])) return;
+
+      group.toggleAttribute("data-slide", canSlide);
+      ["x", "y", "width", "height"].forEach((name, index) => {
+        group.style.setProperty(`--indicator-${name}`, `${rect[index]}px`);
+      });
+      group.setAttribute("data-indicator", "");
+      positions.set(group, { item, rect });
+    }
 
     function update() {
       frame = 0;
       for (const group of groups) {
-        const item = group.querySelector(':scope > :is([aria-current], [aria-selected="true"], [aria-pressed="true"])');
-        const visible = Boolean(item?.offsetWidth);
-        group.toggleAttribute("data-indicator", visible);
-        if (!visible) continue;
-        group.style.setProperty("--indicator-x", `${item.offsetLeft}px`);
-        group.style.setProperty("--indicator-y", `${item.offsetTop}px`);
-        group.style.setProperty("--indicator-width", `${item.offsetWidth}px`);
-        group.style.setProperty("--indicator-height", `${item.offsetHeight}px`);
+        const item = group.querySelector(":scope > [data-destination]") ??
+          group.querySelector(':scope > :is([aria-current], [aria-selected="true"], [aria-pressed="true"])');
+        place(group, item);
       }
     }
 
@@ -90,29 +117,52 @@
     }
     document.fonts.ready.then(invalidate);
     update();
+
+    const nav = document.querySelector(".site-nav");
+    const currentLink = nav.querySelector('[aria-current="page"]');
+    if (!currentLink) return;
+    let pending;
+    let navigation;
+
+    function resetNavigation() {
+      clearTimeout(navigation);
+      if (!pending) return;
+      pending.removeAttribute("data-destination");
+      pending = undefined;
+      place(nav, currentLink, false);
+    }
+
+    nav.addEventListener("click", event => {
+      const link = event.target.closest("a[href]");
+      if (!link || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      if (link === currentLink || reducedMotion.matches) {
+        resetNavigation();
+        return;
+      }
+      event.preventDefault();
+      clearTimeout(navigation);
+      pending?.removeAttribute("data-destination");
+      pending = link;
+      link.setAttribute("data-destination", "");
+      place(nav, link);
+      navigation = setTimeout(() => location.assign(link.href), 220);
+    });
+    window.addEventListener("pagehide", () => clearTimeout(navigation));
+    window.addEventListener("pageshow", resetNavigation);
   }
 
   function setUpChapters(nav) {
     const links = [...nav.querySelectorAll("a")];
     const chapters = links.map(link => document.getElementById(link.hash.slice(1)));
     const inserts = [...document.querySelectorAll("[data-chapter-for]")];
-    let selected = -1;
-
     function showChapter(id) {
-      const next = chapters.findIndex(chapter => chapter.id === id);
-      const direction = selected < 0 ? 0 : Math.sign(next - selected);
-      selected = next;
       chapters.forEach((chapter, index) => {
-        const active = index === selected;
+        const active = chapter.id === id;
         chapter.hidden = !active;
         if (active) links[index].setAttribute("aria-current", "location");
         else links[index].removeAttribute("aria-current");
       });
-      for (const insert of inserts) {
-        insert.hidden = insert.dataset.chapterFor !== id;
-        if (!insert.hidden) slideIn(insert, direction);
-      }
-      slideIn(chapters[selected], direction);
+      for (const insert of inserts) insert.hidden = insert.dataset.chapterFor !== id;
       scheduleProgress();
     }
 
@@ -312,7 +362,6 @@
     let selected = -1;
 
     function showEvent(index, writeHash = false) {
-      const direction = selected < 0 ? 0 : Math.sign(index - selected);
       selected = index;
       events.forEach((entry, i) => { entry.hidden = i !== selected; });
       picker.value = events[selected].id;
@@ -321,7 +370,6 @@
       next.disabled = selected === events.length - 1;
       const hash = "#" + picker.value;
       if (writeHash && hash !== location.hash) history.pushState(null, "", hash);
-      slideIn(events[selected], direction);
       scheduleProgress();
     }
 
@@ -367,60 +415,142 @@
   }
 
   function setUpPhotos(dialog) {
-    const dialogPhoto = dialog.querySelector("img");
+    const stage = dialog.querySelector(".photo-stage");
+    const status = stage.querySelector(".photo-status");
     const caption = dialog.querySelector("#photo-title");
     const origin = dialog.querySelector(".photo-dialog-caption a");
-    const gallery = dialog.querySelector(".dialog-gallery");
-    const previous = gallery.querySelector('[data-photo-step="-1"]');
-    const next = gallery.querySelector('[data-photo-step="1"]');
-    const counter = gallery.querySelector("output");
+    const close = dialog.querySelector("[data-photo-close]");
+    const previous = stage.querySelector('[data-photo-step="-1"]');
+    const next = stage.querySelector('[data-photo-step="1"]');
+    const counter = dialog.querySelector(".photo-count");
+    const decodedPhotos = new Map();
+    let dialogPhoto = stage.querySelector("img");
     let previousFocus;
     let queue = [];
-    let current = 0;
+    let selected = -1;
+    let request = 0;
 
-    function viewPhoto(index) {
-      if (index < 0 || index >= queue.length) return;
-      if (dialog.open) slideIn(dialogPhoto, Math.sign(index - current));
-      current = index;
+    function showStatus(message = "") {
+      status.textContent = message;
+      status.hidden = !message;
+    }
+
+    function loadPhoto(url) {
+      const existing = decodedPhotos.get(url);
+      if (existing) return existing;
+      const image = new Image();
+      image.draggable = false;
+      image.src = url;
+      const decoded = image.decode().then(() => image, error => {
+        if (decodedPhotos.get(url) === decoded) decodedPhotos.delete(url);
+        throw error;
+      });
+      decodedPhotos.set(url, decoded);
+      return decoded;
+    }
+
+    function preloadNeighbors(index) {
+      const neighbors = [queue[index - 1], queue[index + 1]].filter(Boolean).map(link => link.href);
+      const nearby = new Set([dialogPhoto.src, ...neighbors]);
+      for (const url of decodedPhotos.keys()) {
+        if (!nearby.has(url)) decodedPhotos.delete(url);
+      }
+      for (const url of neighbors) loadPhoto(url).catch(() => {});
+    }
+
+    function updateArrows(index) {
+      const focused = document.activeElement;
+      previous.hidden = index === 0;
+      next.hidden = index === queue.length - 1;
+      if (focused === previous && previous.hidden) (next.hidden ? close : next).focus({ preventScroll: true });
+      if (focused === next && next.hidden) (previous.hidden ? close : previous).focus({ preventScroll: true });
+    }
+
+    function resetViewer() {
+      request++;
+      selected = -1;
+      decodedPhotos.clear();
+      dialogPhoto.hidden = true;
+      dialogPhoto.removeAttribute("src");
+      origin.hidden = counter.hidden = previous.hidden = next.hidden = true;
+      caption.textContent = "";
+      stage.style.removeProperty("--photo-ratio");
+      showStatus();
+    }
+
+    async function viewPhoto(index) {
       const imageLink = queue[index];
-      const label = imageLink.querySelector("img").alt;
-      const photoCaption = imageLink.parentElement.querySelector(".caption-text, figcaption");
-      dialogPhoto.src = imageLink.href;
-      dialogPhoto.alt = label;
-      caption.textContent = photoCaption?.textContent || label;
+      if (!imageLink || index === selected) return;
+      selected = index;
+      const pending = ++request;
+      const thumb = imageLink.querySelector("img");
+      updateArrows(index);
+      showStatus();
+      const loading = setTimeout(() => {
+        if (pending === request) showStatus("Loading photo…");
+      }, 170);
+
+      let ready;
+      try {
+        ready = await loadPhoto(imageLink.href);
+      } catch {
+        if (pending === request && thumb.src !== imageLink.href) {
+          ready = await loadPhoto(thumb.src).catch(() => null);
+        }
+      } finally {
+        clearTimeout(loading);
+      }
+      if (!dialog.open || pending !== request) return;
+      if (!ready) {
+        showStatus("Photo unavailable");
+        return;
+      }
+
+      ready.alt = thumb.alt;
+      if (ready !== dialogPhoto) dialogPhoto.replaceWith(ready);
+      dialogPhoto = ready;
+      stage.style.setProperty("--photo-ratio", ready.naturalWidth / ready.naturalHeight);
+      const photo = imageLink.parentElement;
+      const photoCaption = photo.querySelector(".caption-text") ?? photo.querySelector("figcaption");
+      caption.textContent = photoCaption?.textContent || thumb.alt;
       origin.href = imageLink.dataset.source;
       origin.textContent = imageLink.dataset.credit || "Original source";
-      gallery.hidden = queue.length <= 1;
-      previous.disabled = current === 0;
-      next.disabled = current === queue.length - 1;
-      counter.value = String(current + 1) + " / " + queue.length;
+      origin.hidden = false;
+      counter.hidden = queue.length <= 1;
+      counter.value = `${index + 1} / ${queue.length}`;
+      showStatus();
+      preloadNeighbors(index);
     }
 
     document.addEventListener("click", event => {
       const imageLink = event.target.closest("[data-photo]");
       if (!imageLink || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
       event.preventDefault();
+      if (dialog.open) return;
+      resetViewer();
       const group = imageLink.closest("[data-lightbox-group]");
       queue = group ? [...group.querySelectorAll("[data-photo]")] : [imageLink];
       previousFocus = imageLink;
-      viewPhoto(queue.indexOf(imageLink));
       dialog.showModal();
+      viewPhoto(queue.indexOf(imageLink));
     });
-    previous.addEventListener("click", () => viewPhoto(current - 1));
-    next.addEventListener("click", () => viewPhoto(current + 1));
+    previous.addEventListener("click", () => viewPhoto(selected - 1));
+    next.addEventListener("click", () => viewPhoto(selected + 1));
     dialog.addEventListener("keydown", event => {
-      if (event.altKey || event.ctrlKey || event.metaKey || gallery.hidden) return;
+      if (event.altKey || event.ctrlKey || event.metaKey || queue.length < 2) return;
       if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
         event.preventDefault();
-        viewPhoto(current + (event.key === "ArrowLeft" ? -1 : 1));
+        viewPhoto(selected + (event.key === "ArrowLeft" ? -1 : 1));
       }
     });
-    dialog.querySelector("[data-photo-close]").addEventListener("click", () => dialog.close());
+    close.addEventListener("click", () => dialog.close());
     dialog.addEventListener("click", event => {
       if (event.target === dialog) dialog.close();
     });
     dialog.addEventListener("close", () => {
-      dialogPhoto.removeAttribute("src");
+      if (dialog.open) return;
+      resetViewer();
+      queue = [];
       previousFocus?.focus({ preventScroll: true });
     });
   }
