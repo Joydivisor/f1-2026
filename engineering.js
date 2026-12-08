@@ -260,15 +260,132 @@
       '" stroke-width="1.25" transform="translate(' + px.toFixed(2) + " " + py.toFixed(2) + ") rotate(" + angle.toFixed(2) + ')"/>');
   }
 
+
+  function aroundY(pivot, degrees, chordScale = 1) {
+    const cos = Math.cos(degrees * radians), sin = Math.sin(degrees * radians);
+    return ([x, y, z]) => [pivot[0] + x * chordScale * cos + z * sin,
+      pivot[1] + y, pivot[2] - x * chordScale * sin + z * cos];
+  }
+
+  function drawWheel(scene, center, width, radius, outside) {
+    const half = width / 2;
+    scene.spin(center, Y, [[-half,.65*radius],[-half,.86*radius],[-.91*half,.95*radius],
+      [-.59*half,radius],[.59*half,radius],[.91*half,.95*radius],[half,.86*radius],
+      [half,.65*radius]], "tyre", { facets: 24, closed: true });
+    scene.spin(center, Y, [[-half,.64*radius],[half,.64*radius]], "carbon", { facets: 22, caps: true });
+    const surface = add(center, [0, outside * (half + .35), 0]);
+    scene.spin(surface, Y, [[-.6,.825*radius],[.6,.825*radius],[.6,.782*radius],[-.6,.782*radius]],
+      "red", { facets: 24, closed: true });
+    scene.rod(add(surface, [0,-1,0]), add(surface, [0,1,0]), radius * .19, "silver", 11);
+    for (let spoke = 0; spoke < 7; spoke++) {
+      const t = spoke * Math.PI * 2 / 7;
+      const [inX, inZ] = roundPoint(radius*.19, radius*.19, t);
+      const [outX, outZ] = roundPoint(radius*.58, radius*.58, t + .19);
+      scene.rod(add(surface,[inX,0,inZ]), add(surface,[outX,0,outZ]), 1.65, "steel", 6);
+    }
+  }
+
+  function fullCar(explode, active, opening) {
+    const sc = new Scene({ azimuth: 53, elevation: 29, scale: 1.34, center: [399,253] });
+    const move = [[42*explode,0,4*explode],[-41*explode,0,16*explode],[0,0,30*explode],
+      [0,0,-14*explode],[0,34*explode,1.5*explode]];
+    const frontFlap = aroundY([147,0,18], 37 - 31*opening);
+    const rearFlap = aroundY([-185,0,88], 43 - 36*opening);
+    sc.shadow(402,274);
+    sc.grid(205,100,-11);
+
+    sc.inPart(move[3], active===3, () => {
+      sc.plate([[136,-19],[103,-31],[58,-47],[24,-66],[-74,-70],[-126,-62],[-166,-40],[-166,40],
+        [-126,62],[-74,70],[24,66],[58,47],[103,31],[136,19]], 7, 12, "carbon");
+      sc.body([[-168,36,10,23],[-143,44,9,17],[-118,43,11,14]], "steel");
+      for (const sign of [-1,1]) {
+        sc.line([[95,31*sign,12.3],[38,53*sign,12.3],[-13,66*sign,12.3],[-74,68*sign,12.3],
+          [-141,56*sign,12.3]], "#74b5be", 1.25);
+        for (const x of [-83,-65,-47,-30,-12,6]) sc.block(x,sign*58-2,12,8,4,1.8,"steel",.8);
+        sc.block(28,sign*47-2,11,21,4,10,"carbon",1.2);
+      }
+      for (let y=-26;y<=26;y+=13) sc.block(-163,y-1,13,37,2,5,"carbon",.7);
+    });
+
+    sc.inPart(move[2], active===2, () => {
+      sc.body([[-152,12,14,32],[-121,18,15,47],[-78,20,16,64],[-41,23,17,68],[-14,27,16,52],
+        [17,24,16,46],[46,20,15,36],[87,14,14,30],[121,9,13,23]], "silver");
+      sc.body([[-135,2,38,43],[-91,7,44,57],[-62,9,46,72],[-47,10,52,80],[-33,8,53,80]], "pale");
+      sc.rod([-40,0,75],[-32,0,75],5.2,"carbon",12);
+      sc.plate([[-24,-7],[-14,-12],[12,-11],[23,-7],[23,7],[12,11],[-14,12],[-24,7]], 47, 49, "tyre");
+      for (const sign of [-1,1]) {
+        const y = 35*sign;
+        sc.body([[-133,8,14,21],[-108,15,14,31],[-59,21,14,40],[-15,21,15,40],[10,15,16,34],[29,9,19,27]],"silver",y);
+        sc.body([[3,11,22,34],[15,9,23,32],[23,7,23,28]],"carbon",y);
+        sc.line([[-127,y,25],[-91,y+11*sign,36],[-55,y+16*sign,40],[-18,y+14*sign,41],[6,y+9*sign,37]],"#81d8cd",1.55,false,false,1);
+        for (const x of [-95,-84,-73,-62])
+          sc.line([[x,y+7*sign,40],[x+4,y+14*sign,37]],"#1d3547",1.0);
+        sc.pipe([[-23,18*sign,48],[-16,17*sign,62],[3,15*sign,65],[18,10*sign,60],[28,0,53],[33,0,43]],2.55,"pale");
+        sc.rod([15,15*sign,43],[23,22*sign,51],1.2,"carbon");
+        sc.block(21,22*sign-4,51,8,8,3,"steel",2);
+      }
+      sc.rod([-47,0,75],[-47,0,84],1.2,"steel");
+      sc.rod([-44,-7,80],[-44,7,80],1.4,"mint",7);
+    });
+
+    sc.inPart(move[0], active===0, () => {
+      sc.body([[91,14,13,29],[118,12,11,26],[148,8,10,18],[168,7,9,14]], "pale");
+      sc.plate([[135,-76],[161,-76],[178,-64],[174,-22],[167,0],[174,22],[178,64],[161,76],[135,76],
+        [139,48],[148,16],[151,0],[148,-16],[139,-48]], 6, 11, "carbon");
+      for (const sign of [-1,1]) {
+        sc.plate([[148,sign*10],[162,sign*13],[169,sign*63],[160,sign*75],[146,sign*73],[145,sign*52]], 10, 14,"steel");
+        sc.plate([[-26,sign*12],[-11,sign*14],[0,sign*70],[-10,sign*74],[-26,sign*71],[-32,sign*45]], -2, 2.7, "mint",frontFlap);
+        sc.plate([[130,sign*71],[161,sign*71],[174,sign*68],[167,sign*76],[132,sign*78]],7,24,"carbon");
+        sc.line([[135,sign*72,24],[159,sign*71,24],[170,sign*69,22]],"#8cb0bb",1);
+        sc.rod(frontFlap([-12,45*sign,2.5]),frontFlap([-12,45*sign,4.2]),1.3,"pale",8);
+      }
+    });
+
+    sc.inPart(move[1], active===1, () => {
+      for (const y of [-5,5]) sc.rod([-161,y,17],[-173,y,62],3.6,"carbon");
+      sc.plate([[-188,-55],[-165,-56],[-150,-51],[-147,-26],[-146,26],[-150,51],[-165,56],[-188,55]],
+        60, 65, "silver");
+      sc.plate([[-4,-53],[14,-54],[26,-51],[29,-28],[29,28],[26,51],[14,54],[-4,53]], -2, 2.8, "mint", rearFlap);
+      sc.plate([[0,-45],[11,-46],[26,-42],[26,42],[11,46],[0,45]], 2.8, 4.0, "pale",rearFlap);
+      for (const sign of [-1,1]) {
+        sc.plate([[-192,57*sign],[-151,53*sign],[-148,61*sign],[-187,65*sign]], 42, 90, "carbon");
+        sc.line([[-190,64*sign,89],[-154,60*sign,89]],"#7cacbb",1.0);
+        sc.rod([-186,59*sign,87],[-184,59*sign,88],2.25,"steel",9);
+      }
+    });
+
+    for (const sign of [-1,1]) sc.inPart([0,sign*move[4][1],move[4][2]], active===4, () => {
+      for (const [x,y,w,r] of [[105,59,23,27],[-110,59,29,29]]) {
+        const hub = [x,(y-10)*sign,r+1];
+        sc.rod([x-13,14*sign,35],hub,2.1,"carbon");
+        sc.rod([x+13,14*sign,35],hub,2.1,"carbon");
+        sc.rod([x+6,17*sign,21],hub,1.65,"steel",7);
+        drawWheel(sc,[x,y*sign,r+1],w,r,sign);
+      }
+    });
+
+    const wingFlows = [
+      [move[0], [201,167,143,112], [20,22,29-7*opening,32-10*opening], 46],
+      [move[1], [-132,-156,-185,-211], [81,82,75+6*opening,72+10*opening], 42],
+    ];
+    for (const [offset,x,z,span] of wingFlows) {
+      for (const sign of [-1,1])
+        flowLine(sc,x.map((p,i)=>add([p,span*sign,z[i]],offset)));
+    }
+    const anchors=[frontFlap([-17,-51,3]),rearFlap([22,32,4]),[6,-15,61],[-73,65,13],[105,69,32]];
+    const tags=[[118,302],[689,113],[364,75],[622,336],[376,354]];
+    anchors.forEach((point,i)=>sc.label(i,add(point,move[i]),tags[i],active===i));
+    return sc.svg();
+  }
+
   function aero(explode, active, blend) {
     const sc = new Scene({ azimuth: 26, elevation: 31, scale: 1.77, center: [404, 267] });
     sc.shadow(425, 266);
     sc.grid(100, 140, -2);
     const s = explode;
     const offsets = [[22*s,0,-2*s],[-18*s,0,49*s],[0,0,-4*s],[-35*s,0,20*s]];
-    const angle = (37 - blend*31) * radians;
-    const hinge = [16,0,29], ca = Math.cos(angle), sa = Math.sin(angle);
-    const flap = ([x,y,z]) => [hinge[0] + x*ca + z*sa, y, hinge[2] - x*sa + z*ca];
+    const hinge = [16,0,29];
+    const flap = aroundY(hinge, 37 - blend*31);
     sc.inPart(offsets[0], active === 0, () => {
       sc.plate([[3,-113],[51,-114],[65,-100],[71,-52],[81,0],[71,52],[65,100],[51,114],[3,113],
         [11,70],[26,26],[32,0],[26,-26],[11,-70]], 11, 17, "carbon");
@@ -321,12 +438,13 @@
   }
 
   const rearProfiles = {
-    ferrari: { paint: "red", rise: -8, pivot: 14, sign: -1, travel: 173 },
-    redBull: { paint: "violet", rise: 24, pivot: -13, sign: 1, travel: 169 },
-    mclaren: { paint: "copper", rise: 12, pivot: -7, sign: 1, travel: 180 },
+    ferrari: { paint: "red", rise: -8, lift: 17, pivot: 14, sign: -1 },
+    redBull: { paint: "violet", rise: 24, lift: 16, pivot: -13, sign: 1 },
+    mclaren: { paint: "copper", rise: 12, lift: 14, pivot: -7, sign: 1 },
   };
+  const wingTeams = ["ferrari", "redBull", "mclaren"];
 
-  function rearWing(explode, active, opening, profileKey) {
+  function rearWing(explode, active, opening, profileKey, showPath = false) {
     const scene = new Scene({ azimuth: 36, elevation: 25, scale: 1.70, center: [400, 286] });
     const variant = rearProfiles[profileKey];
     const offsets = [[19*explode,0,4*explode],[-22*explode,0,34*explode],
@@ -348,10 +466,10 @@
       }
     });
 
-    const tilt = (variant.sign * opening * variant.travel + 25) * radians;
-    const ca = Math.cos(tilt), sa = Math.sin(tilt);
-    const mount = [variant.pivot,0,85 + variant.rise * opening];
-    const transform = ([x,y,z]) => [mount[0] + x*ca + z*sa, y, mount[2] - x*sa + z*ca];
+    const hingeAt = travel => [variant.pivot, 0, 85 + variant.rise * travel + variant.lift * Math.sin(Math.PI * travel)];
+    const flapAt = travel => aroundY(hingeAt(travel), 25 + variant.sign * 180 * travel, .84);
+    const mount = hingeAt(opening);
+    const transform = flapAt(opening);
     scene.inPart(offsets[1], active === 1, () => {
       scene.plate([[-31,-span],[-5,-span],[29,-91],[34,-73],[35,-42],[38,0],[35,42],
         [34,73],[29,91],[-5,span],[-31,span],[-28,56],[-24,0],[-28,-56]], -3, 2.5, variant.paint, transform);
@@ -392,6 +510,10 @@
     for (const y of [-66, -37, 37, 66]) {
       flowLine(scene,[[87,y,67],[39,y,66],[-26,y,directionZ],[-78,y,directionZ]],false);
     }
+    if (showPath) {
+      const guide = Array.from({length: 19}, (_, i) => add(flapAt(i/18)([37,-96,2]), offsets[1]));
+      scene.line(guide, "#e7ab76", 1.1, true, true);
+    }
     const anchors = [[37,63,59],transform([-4,-58,5]),[6,111,93],[8,13,17]];
     const tags = [[133,317],[184,116],[660,146],[658,334]];
     anchors.forEach((point, i) => scene.label(i, add(point, offsets[i]), tags[i], active === i));
@@ -408,6 +530,23 @@
     ["Pylon & mounts", "The supports connect the wing to the chassis. McLaren retained a centrally mounted actuator on its H-Wing."],
   ];
   const studies = {
+    car: {
+      title: "Full-car Straight Mode",
+      model: "2026 chassis / Coordinated active aero",
+      intro: "Switch the assembled car into Straight Mode. Watch the front flaps flatten and the rear wing open together for lower drag.",
+      description: "A full 2026 Formula 1 car with movable front and rear wing elements in Corner and Straight modes.",
+      links: [aeroSource, regulationSource],
+      spread: 0,
+      motion: "opening",
+      parts: [
+        ["Front wing", "In Straight Mode, the movable flaps on both sides of the nose move to lower incidence. That helps keep the car balanced as the rear wing opens."],
+        ["Rear wing", "The flap opens a wider slot above the fixed mainplane. In Corner Mode the wing returns to its higher-downforce configuration."],
+        ["Survival cell & halo", "The cell surrounds the driver. The halo spans the cockpit and the sidepods carry cooling air."],
+        ["Floor & diffuser", "The floor guides airflow below the car. The diffuser lets the flow expand towards the rear."],
+        ["Wheels & suspension", "The wishbones transfer loads between the wheels and chassis. The suspension holds the tyres in contact with the track."],
+      ],
+      render: (spread, part, _mode, travel) => fullCar(spread, part, travel),
+    },
     power: {
       title: "A different heart",
       model: "Honda RA626H / Hybrid architecture",
@@ -463,17 +602,18 @@
     macarena: {
       title: "The Macarena effect",
       model: "Ferrari · Red Bull · McLaren",
-      intro: "Compare the positions of the open flaps. Ferrari and Red Bull took different paths in Miami. McLaren kept its centre actuator.",
-      description: "Rear-wing profiles showing relative flap openings for three teams in Straight Mode.",
+      intro: "Play the flip or move through it by hand. Ferrari’s leading edge rises first. Red Bull and McLaren rotate the other way.",
+      description: "Three rear-wing profiles with a trace showing each flap's path from Corner Mode to Straight Mode.",
       links: [wingComparison, "https://www.mclaren.com/racing/formula-1/2026/italian-grand-prix/the-briefing/"],
-      spread: 13,
+      spread: 0,
+      motion: "flip",
       parts: wingParts,
       modes: [
         ["Ferrari", "Miami / Flap below the endplate tops"],
         ["Red Bull", "Miami / Flap above the endplate tops"],
         ["McLaren", "H-Wing / Leading edge drops before rotation"],
       ],
-      render: (spread, part, model) => rearWing(spread, part, 1, ["ferrari", "redBull", "mclaren"][model]),
+      render: (spread, part, model, travel) => rearWing(spread, part, travel, wingTeams[model], true),
     },
   };
 
@@ -489,11 +629,19 @@
   const switches = lab.querySelector("[data-modes]");
   const readout = lab.querySelector("[data-part-readout]");
   const modeNote = lab.querySelector("[data-mode-note]");
+  const wingControls = lab.querySelector("[data-wing-controls]");
+  const wingSlider = wingControls.querySelector("#wing-travel");
+  const wingOutput = wingControls.querySelector("[data-wing-output]");
+  const wingPlay = wingControls.querySelector("[data-wing-play]");
+  const wingPositions = [...wingControls.querySelectorAll("[data-wing-position]")];
+  const records = document.querySelector(".notebook-records");
+  const notes = [...records.querySelectorAll("[data-notebook]")];
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
   const states = Object.fromEntries(Object.entries(studies).map(([id, data]) =>
-    [id, { spread: data.spread, part: 0, mode: 0 }]));
+    [id, { spread: data.spread, part: 0, mode: 0, travel: 0 }]));
 
-  let id = tabs[0].dataset.study;
+  const defaultStudy = tabs[0].dataset.study;
+  let id = defaultStudy;
   let displayedMode = 0;
   let frame = 0;
   let animation = 0;
@@ -503,7 +651,7 @@
   function paint() {
     frame = 0;
     const data = state();
-    art.innerHTML = current().render(data.spread / 100, data.part, displayedMode);
+    art.innerHTML = current().render(data.spread / 100, data.part, displayedMode, data.travel);
   }
 
   function schedulePaint() {
@@ -525,26 +673,70 @@
 
   function updateModes() {
     [...switches.children].forEach((button, index) => button.setAttribute("aria-pressed", String(index === state().mode)));
-    modeNote.textContent = current().modes?.[state().mode][1] ?? current().note;
+    const info = current();
+    const { travel, mode } = state();
+    const percent = Math.round(100 * travel);
+    const phase = travel === 0 ? "Corner Mode" : travel === 1 ? "Straight Mode" : "Transition";
+    wingControls.hidden = !info.motion;
+    if (info.motion) {
+      wingPlay.textContent = info.motion === "flip" ? "Play flip" : "Play opening";
+      wingSlider.value = percent;
+      wingOutput.value = percent + "%";
+      wingSlider.setAttribute("aria-valuetext", percent + " percent, " + phase);
+      for (const button of wingPositions) button.setAttribute("aria-pressed", String(travel === Number(button.dataset.wingPosition)));
+    }
+    if (id === "macarena") {
+      const description = travel === 1 ? info.modes[mode][1] : phase;
+      modeNote.textContent = info.modes[mode][0] + " / " + description;
+    } else if (id === "car") {
+      const description = travel === 0 ? "Higher downforce" : travel === 1 ? "Front and rear wings open" : "Both assemblies moving";
+      modeNote.textContent = phase + " / " + description;
+    } else {
+      modeNote.textContent = info.modes?.[mode][1] ?? info.note;
+    }
+  }
+
+  function animate(from, to, duration, update) {
+    cancelAnimationFrame(animation);
+    if (reducedMotion.matches || from === to) {
+      update(to);
+      return;
+    }
+    const start = performance.now();
+    const step = now => {
+      const t = Math.min(1, (now - start) / duration);
+      if (t === 1) {
+        update(to);
+        return;
+      }
+      update(from + (to - from) * (t * t * (3 - 2 * t)));
+      animation = requestAnimationFrame(step);
+    };
+    animation = requestAnimationFrame(step);
   }
 
   function selectMode(index) {
-    cancelAnimationFrame(animation);
     state().mode = index;
     updateModes();
-    if ((id !== "aero" && id !== "rear") || reducedMotion.matches) {
+    if (id === "aero" || id === "rear") {
+      animate(displayedMode, index, id === "rear" ? 540 : 300, value => {
+        displayedMode = value;
+        schedulePaint();
+      });
+    } else {
       displayedMode = index;
       schedulePaint();
-      return;
     }
-    const initial = displayedMode, start = performance.now();
-    const step = now => {
-      const t = Math.min(1, (now - start) / 215);
-      displayedMode = initial + (index - initial) * (1 - (1 - t) ** 3);
-      schedulePaint();
-      if (t < 1) animation = requestAnimationFrame(step);
-    };
-    animation = requestAnimationFrame(step);
+  }
+
+  function updateTravel(travel) {
+    state().travel = travel;
+    updateModes();
+    schedulePaint();
+  }
+
+  function moveWing(target) {
+    animate(state().travel, target, current().motion === "flip" ? 980 : 680, updateTravel);
   }
 
   function drawControls() {
@@ -570,11 +762,12 @@
     switches.setAttribute("aria-label", id === "macarena" ? "Team" : "Operating mode");
   }
 
-  function selectStudy(next) {
+  function selectStudy(next, writeHash = false) {
     id = next;
     cancelAnimationFrame(animation);
     displayedMode = state().mode;
     const info = current();
+    if (writeHash && location.hash !== "#" + id) history.pushState(null, "", "#" + id);
     for (const tab of tabs) {
       const selected = tab.dataset.study === id;
       tab.setAttribute("aria-selected", String(selected));
@@ -588,6 +781,8 @@
     lab.querySelector("#diagram-desc").textContent = info.description;
     lab.querySelector("[data-study-source]").href = info.links[0];
     lab.querySelector("[data-study-rules]").href = info.links[1];
+    records.hidden = !notes.some(note => note.dataset.notebook === id);
+    for (const note of notes) note.hidden = note.dataset.notebook !== id;
     drawControls();
     slider.value = state().spread;
     changeSpread();
@@ -595,14 +790,22 @@
     updatePart();
   }
 
+  function studyFromFragment() {
+    const fragment = location.hash.slice(1);
+    const note = notes.find(entry => entry.id === fragment);
+    const key = note?.dataset.notebook ?? fragment;
+    selectStudy(Object.hasOwn(studies, key) ? key : defaultStudy);
+    if (note) requestAnimationFrame(() => note.scrollIntoView({ block: "start" }));
+  }
+
   tabs.forEach((tab, index) => {
-    tab.addEventListener("click", () => selectStudy(tab.dataset.study));
+    tab.addEventListener("click", () => selectStudy(tab.dataset.study, true));
     tab.addEventListener("keydown", event => {
       const available = { ArrowLeft: (index + tabs.length - 1) % tabs.length, ArrowRight: (index + 1) % tabs.length, Home: 0, End: tabs.length - 1 };
       if (!Object.hasOwn(available, event.key)) return;
       event.preventDefault();
       const next = tabs[available[event.key]];
-      selectStudy(next.dataset.study);
+      selectStudy(next.dataset.study, true);
       next.focus();
     });
   });
@@ -623,9 +826,26 @@
     const mode = event.target.closest("[data-mode]");
     if (mode) selectMode(Number(mode.dataset.mode));
   });
-  document.querySelectorAll("[data-open-study]").forEach(link => {
-    link.addEventListener("click", () => selectStudy(link.dataset.openStudy));
+  wingSlider.addEventListener("input", () => {
+    cancelAnimationFrame(animation);
+    updateTravel(Number(wingSlider.value) / 100);
   });
-  selectStudy(id);
+  wingPositions.forEach(button => {
+    button.addEventListener("click", () => moveWing(Number(button.dataset.wingPosition)));
+  });
+  wingPlay.addEventListener("click", () => {
+    updateTravel(0);
+    moveWing(1);
+  });
+  document.querySelectorAll("[data-open-study]").forEach(link => {
+    link.addEventListener("click", event => {
+      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      selectStudy(link.dataset.openStudy, true);
+      lab.scrollIntoView({ block: "start" });
+    });
+  });
+  window.addEventListener("hashchange", studyFromFragment);
+  studyFromFragment();
   lab.hidden = false;
 })();

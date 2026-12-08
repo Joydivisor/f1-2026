@@ -1,6 +1,6 @@
 # The Season I Won’t Forget
 
-Roger Gong’s 2026 Formula 1 season album, based on the Sequence Edition. The site includes the full race narrative, an event-by-event photo album, an interactive engineering notebook and the final classifications.
+Roger Gong’s 2026 Formula 1 season album, based on the Sequence Edition. The site has separate pages for the season narrative, engineering notebook, photo album, results archive and team radio. In Anatomy, you can open both wings on the full car or replay and scrub through the Macarena flip.
 
 [Read the season album](https://joydivisor.github.io/f1-2026/)
 
