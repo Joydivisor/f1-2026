@@ -645,6 +645,7 @@
   let displayedMode = 0;
   let frame = 0;
   let animation = 0;
+  let studyMotion;
   const current = () => studies[id];
   const state = () => states[id];
 
@@ -661,6 +662,7 @@
   function changeSpread() {
     state().spread = Number(slider.value);
     spreadOutput.value = slider.value + "%";
+    slider.style.setProperty("--range-fill", spreadOutput.value);
     slider.setAttribute("aria-valuetext", slider.value + " percent separated");
     schedulePaint();
   }
@@ -672,9 +674,12 @@
   }
 
   function updateModes() {
-    [...switches.children].forEach((button, index) => button.setAttribute("aria-pressed", String(index === state().mode)));
     const info = current();
     const { travel, mode } = state();
+    [...switches.children].forEach((button, index) => {
+      const pressed = String(index === mode);
+      if (button.getAttribute("aria-pressed") !== pressed) button.setAttribute("aria-pressed", pressed);
+    });
     const percent = Math.round(100 * travel);
     const phase = travel === 0 ? "Corner Mode" : travel === 1 ? "Straight Mode" : "Transition";
     wingControls.hidden = !info.motion;
@@ -682,6 +687,8 @@
       wingPlay.textContent = info.motion === "flip" ? "Play flip" : "Play opening";
       wingSlider.value = percent;
       wingOutput.value = percent + "%";
+      wingSlider.style.setProperty("--range-fill", wingOutput.value);
+      wingControls.style.setProperty("--wing-progress", travel);
       wingSlider.setAttribute("aria-valuetext", percent + " percent, " + phase);
       for (const button of wingPositions) button.setAttribute("aria-pressed", String(travel === Number(button.dataset.wingPosition)));
     }
@@ -763,6 +770,8 @@
   }
 
   function selectStudy(next, writeHash = false) {
+    const previousIndex = tabs.findIndex(tab => tab.dataset.study === id);
+    const nextIndex = tabs.findIndex(tab => tab.dataset.study === next);
     id = next;
     cancelAnimationFrame(animation);
     displayedMode = state().mode;
@@ -788,6 +797,14 @@
     changeSpread();
     updateModes();
     updatePart();
+    if (nextIndex !== previousIndex && !lab.hidden && !reducedMotion.matches) {
+      const shift = Math.sign(nextIndex - previousIndex) * 10;
+      studyMotion?.cancel();
+      studyMotion = panel.animate([
+        { opacity: .43, transform: `translateX(${shift}px)` },
+        { opacity: 1, transform: "translateX(0)" },
+      ], { duration: 320, easing: "cubic-bezier(.22, 1, .36, 1)" });
+    }
   }
 
   function studyFromFragment() {

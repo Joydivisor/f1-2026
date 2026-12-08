@@ -8,9 +8,9 @@
 <meta content="Explore the 2026 Formula 1 car, Straight Mode and three rotating rear-wing designs." name="description"/>
 <title>Anatomy · The Season I Won’t Forget</title>
 <link href="assets/mark.svg?v=classic" rel="icon" type="image/svg+xml"/>
-<link href="styles.css?v=sections" rel="stylesheet"/>
-<script defer="" src="engineering.js?v=straight-mode"></script>
-<script defer="" src="site.js?v=sections"></script>
+<link href="styles.css?v=glass" rel="stylesheet"/>
+<script defer="" src="engineering.js?v=glass"></script>
+<script defer="" src="site.js?v=glass"></script>
 </head>
 <body data-page="anatomy"><a class="skip-link" href="#main">Skip to content</a>
 <header class="topbar">
@@ -19,7 +19,7 @@
 <img alt="" height="28" src="assets/mark.svg?v=classic" width="53"/>
 <span>Season Memory</span><span class="wordmark-year">26</span>
 </a>
-<nav aria-label="Sections" class="site-nav">
+<nav aria-label="Sections" class="site-nav" data-segmented="">
 <a href="season.html">Season</a>
 <a aria-current="page" href="anatomy.html">Anatomy</a>
 <a href="album.html">Album</a><a href="archive.html">Archive</a>
@@ -28,9 +28,10 @@
 <a aria-label="Star f1-2026 on GitHub" class="github-star" href="https://github.com/Joydivisor/f1-2026" rel="noopener" target="_blank">
 <svg aria-hidden="true" fill="none" height="18" stroke="currentColor" stroke-linejoin="round" stroke-width="1.55" viewBox="0 0 24 24" width="18"><path d="m12 2.8 2.77 5.68 6.28.9-4.54 4.42 1.08 6.27L12 17.12l-5.59 2.95 1.07-6.27L2.95 9.38l6.27-.9L12 2.8Z"></path></svg>
 <span>Star<span class="star-label"> on GitHub</span></span>
+<span aria-hidden="true" class="star-count" data-star-count="" hidden=""></span>
 </a>
-</div>
 <div aria-hidden="true" class="reading-progress"></div>
+</div>
 </header><main id="main" tabindex="-1"><section aria-labelledby="engineering-title" class="section engineering" id="engineering">
 <div class="shell">
 <div class="section-head">
@@ -38,7 +39,7 @@
 <p>Operate the 2026 wings, replay the Macarena flip and explore the assemblies.</p>
 </div>
 <div class="lab" data-lab="" hidden="">
-<div aria-label="Engineering studies" class="lab-tabs" role="tablist"><button aria-controls="lab-study" aria-selected="true" data-study="car" id="lab-tab-car" role="tab" tabindex="0" type="button">Full car</button><button aria-controls="lab-study" aria-selected="false" data-study="power" id="lab-tab-power" role="tab" tabindex="-1" type="button">Hybrid power</button><button aria-controls="lab-study" aria-selected="false" data-study="aero" id="lab-tab-aero" role="tab" tabindex="-1" type="button">Front wing</button><button aria-controls="lab-study" aria-selected="false" data-study="rear" id="lab-tab-rear" role="tab" tabindex="-1" type="button">Rear wing</button><button aria-controls="lab-study" aria-selected="false" data-study="macarena" id="lab-tab-macarena" role="tab" tabindex="-1" type="button">Macarena effect</button></div>
+<div aria-label="Engineering studies" class="lab-tabs" data-segmented="" role="tablist"><button aria-controls="lab-study" aria-selected="true" data-study="car" id="lab-tab-car" role="tab" tabindex="0" type="button">Full car</button><button aria-controls="lab-study" aria-selected="false" data-study="power" id="lab-tab-power" role="tab" tabindex="-1" type="button">Hybrid power</button><button aria-controls="lab-study" aria-selected="false" data-study="aero" id="lab-tab-aero" role="tab" tabindex="-1" type="button">Front wing</button><button aria-controls="lab-study" aria-selected="false" data-study="rear" id="lab-tab-rear" role="tab" tabindex="-1" type="button">Rear wing</button><button aria-controls="lab-study" aria-selected="false" data-study="macarena" id="lab-tab-macarena" role="tab" tabindex="-1" type="button">Macarena effect</button></div>
 <div aria-labelledby="lab-tab-car" class="lab-study" id="lab-study" role="tabpanel" tabindex="0">
 <div class="lab-viewer">
 <div class="stage">
@@ -56,7 +57,7 @@
 <input aria-label="Assembly separation" id="explode" max="100" min="0" step="1" type="range" value="0"/>
 <span>Assembled</span><span>Separated</span>
 </div>
-<div class="mode-controls" data-modes="" hidden=""></div>
+<div class="mode-controls" data-modes="" data-segmented="" hidden=""></div>
 
 <div class="wing-controls" data-wing-controls="" hidden="">
 <div aria-label="Wing position" class="wing-positions" role="group">
