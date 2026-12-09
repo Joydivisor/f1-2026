@@ -259,6 +259,12 @@ button[hidden],
   font-size: 13px;
   letter-spacing: 0.055em;
 }
+.mast #location {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .mast #pause {
   position: relative;
   pointer-events: auto;
@@ -401,6 +407,7 @@ dialog::backdrop {
   font: 30px/1 Titillium;
   margin: -12px -12px 0 0;
 }
+.close .icon { width: .65em; height: .65em; }
 .rest-links {
   margin: 20px 0;
   display: grid;
@@ -444,6 +451,48 @@ dialog h2,
   display: inline-block;
   margin: 1em 0 0.25em;
 }
+.passage-photo { margin: 1em 0; }
+.passage-photo .passage-enlarge {
+  position: relative;
+  display: block;
+  width: 100%;
+  padding: 0;
+  cursor: zoom-in;
+}
+#detail-body .passage-photo img { display: block; width: 100%; margin: 0; }
+.passage-enlarge .icon {
+  position: absolute;
+  bottom: .6rem;
+  right: .6rem;
+  width: 2rem;
+  height: 2rem;
+  color: white;
+  mask-size: 1rem;
+}
+.passage-enlarge::after {
+  content: "";
+  position: absolute;
+  bottom: .6rem;
+  right: .6rem;
+  width: 2rem;
+  height: 2rem;
+  border: 1px solid #ffffff77;
+  border-radius: 50%;
+  background: #24241fe8;
+}
+.passage-enlarge .icon { z-index: 1; }
+.passage-links { display: flex; flex-wrap: wrap; gap: .2rem 1.2rem; margin-top: 1.1em; }
+#detail-body .passage-links a, .passage-links button {
+  display: inline-flex;
+  align-items: center;
+  gap: .25rem;
+  min-height: 44px;
+  margin: 0;
+  padding: 0;
+  text-decoration: underline;
+  text-underline-offset: .2em;
+}
+.passage-links :is(a,button):hover { color: #922f35; }
 #library {
   min-height: 100svh;
   background: #f5f3ed;
@@ -451,6 +500,8 @@ dialog h2,
   padding: clamp(65px, 9vh, 106px) max(6vw, (100vw - 1550px) / 2) 11vh;
 }
 .lib-mast { justify-content: space-between; }
+.lib-mast a { pointer-events: auto; min-height: 44px; display: inline-flex; gap: .25em; align-items: center; text-decoration: none; }
+.lib-mast a:hover { color: #922f35; }
 .lib-head {
   display: flex;
   align-items: baseline;
@@ -465,12 +516,16 @@ dialog h2,
   outline: none;
 }
 .lib-replay, #shelves a, #shelf a { text-decoration: none; }
+.lib-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0 clamp(.8rem, 2.25vw, 1.6rem); }
+.lib-actions #lib-resume { font-weight: 600; }
 .lib-replay {
   white-space: nowrap;
   font-size: 16px;
-  padding: 12px 0;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
 }
-.lib-replay span { color: #9a373b; margin-left: .3em; }
+.lib-replay .icon { color: #9a373b; margin-left: .3em; }
 #shelves {
   display: flex;
   column-gap: clamp(22px, 2.7vw, 46px);
@@ -532,11 +587,70 @@ dialog h2,
   grid-template-columns: 2ch 1fr auto; padding: 12px 0;
 }
 .race-rows .index-name, .page-index .index-name { font-size: 17px; }
+.index-row[data-bookmark] { border-color: #9a373b; }
+.index-row[data-bookmark] .folio, .index-row[data-bookmark] .index-name { color: #922f35; }
+.bookmark-label { display: block; margin-top: .25em; font: 600 11px/1.2 Titillium, sans-serif; }
 .page-index { padding-top: 8px; }
 .page-index summary { cursor: pointer; font-weight: 600; padding: 12px 0; }
 .page-index ol { list-style: none; padding: 0; margin: 0; }
-#shortcut { margin-left: auto; pointer-events: auto; padding: 10px 1px; min-height: 44px; font-size: 15px; }
+#shortcut {
+  display: inline-flex;
+  align-items: center;
+  gap: .4em;
+  margin-left: auto;
+  pointer-events: auto;
+  min-height: 44px;
+  font-size: 15px;
+  white-space: nowrap;
+  text-decoration: none;
+}
+#shortcut:hover { text-decoration: underline; text-underline-offset: .2em; }
 #shortcut:not([hidden]) + #pause { margin-left: 0; }
+#skip-opening {
+  visibility: hidden;
+  position: absolute;
+  z-index: 7;
+  top: max(10px, env(safe-area-inset-top));
+  right: 3%;
+  min-height: 44px;
+  padding: 0 .65rem;
+  color: #fdfbf7;
+  text-shadow: 0 1px 4px #0a0d10;
+  font-size: 15px;
+}
+#skip-opening:hover { text-decoration: underline; text-underline-offset: .2em; }
+#view:has(#pit.exposing) #skip-opening { visibility: visible; }
+#track-controls {
+  position: absolute;
+  z-index: 4;
+  bottom: max(9px, env(safe-area-inset-bottom));
+  left: 4.6%;
+  right: 3%;
+  display: flex;
+  align-items: center;
+  gap: .85rem;
+  pointer-events: none;
+}
+#view.on-cover #track-controls { visibility: hidden; }
+#track-controls nav, #track-controls p {
+  background: color-mix(in srgb, var(--track-paper, #f5f3eb) 93%, transparent);
+}
+#track-controls nav {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  border-top: 1px solid color-mix(in srgb, currentColor 40%, transparent);
+  pointer-events: auto;
+}
+#track-controls button {
+  display: inline-grid;
+  place-items: center;
+  min-width: 44px;
+  min-height: 44px;
+}
+#track-controls button:hover { background: color-mix(in srgb, currentColor 10%, transparent); }
+#accessible-passage { padding-inline: .5rem; }
+#track-controls p { padding: .18rem .35rem; font-size: 13px; }
 @media (max-width: 720px) {
   #library { padding: 72px 6vw 8vh; }
   .lib-head { align-items: flex-start; flex-direction: column; gap: 0; padding-bottom: 4px; }
@@ -550,6 +664,13 @@ dialog h2,
   #shelves { column-gap: 26px; }
   .plate-caption { padding-top: 8px; }
   #shortcut { font-size: 14px; }
+  #track-controls { align-items: flex-start; flex-direction: column; gap: .25rem; }
+  #track-controls p { font-size: 12px; }
+}
+
+@media (max-width: 370px) {
+  #shortcut { font-size: 13px; }
+  #shortcut .icon { display: none; }
 }
 
 @media (max-width: 650px) {
@@ -694,6 +815,8 @@ dialog h2,
   pointer-events: auto;
   cursor: zoom-in;
 }
+.race-stop { pointer-events: auto; cursor: pointer; }
+.race-stop:hover .word-ink { text-decoration: underline; text-decoration-thickness: 1px; }
 #ink,
 #machine,
 #pit {
@@ -734,22 +857,6 @@ dialog h2,
   transform: translate(-50%, -50%);
   padding: 0.42em 0.64em;
   z-index: 2;
-}
-.keyboard-passage:not(:focus) {
-  position: absolute;
-  clip-path: inset(50%);
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-}
-.keyboard-passage:focus {
-  position: fixed;
-  z-index: 9;
-  top: 56px;
-  left: 5%;
-  padding: 0.5em 0.9em;
-  background: #f3efe8;
-  color: #172024;
 }
 .item.end h2 {
   font-size: clamp(35px, 5.3vw, 86px);

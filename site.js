@@ -1,35 +1,29 @@
 (() => {
   "use strict";
 
-  // Preserve the chapter and section links from the original single-page edition.
-  function legacyDestination(hash) {
-    const landing = {
-      season: "season.html", engineering: "anatomy.html", album: "album.html",
-      archive: "archive.html", radio: "radio.html", credits: "archive.html",
-      winter: "season.html", promise: "season.html", cracks: "season.html",
-      comeback: "season.html", "last-word": "season.html", finish: "season.html",
-    }[hash];
-    if (landing) return landing;
-    if (/^round-\d{2}$/.test(hash)) return "season.html";
-    if (/^album-(r\d{2}|t0[1-3])$/.test(hash)) return "album.html";
-    if (/^note-(power|aero|rear|macarena)$/.test(hash)) return "anatomy.html";
-  }
-
-  if (document.body.dataset.page === "home" && location.hash) {
-    const destination = legacyDestination(location.hash.slice(1));
-    if (typeof destination === "string") {
-      location.replace(destination + location.hash);
-      return;
-    }
-  }
-
-  if (new URLSearchParams(location.search).get("from") === "collection") {
+  const source = new URLSearchParams(location.search).get("from");
+  if (document.body.dataset.page === "album" && /^round-(0[1-9]|1[0-9]|2[0-3])$/.test(source)) {
     const imprint = document.querySelector(".imprint");
-    if (imprint) {
-      imprint.href = "index.html#collection/reference";
-      imprint.textContent = "← Collection";
-      imprint.setAttribute("aria-label", "Return to the collection reference index");
+    const icon = document.createElement("span");
+    icon.className = "icon icon--back";
+    icon.setAttribute("aria-hidden", "true");
+    imprint.href = "index.html#" + source;
+    imprint.replaceChildren(icon, "Back to race");
+    imprint.setAttribute("aria-label", "Back to the race story");
+    const referrer = document.referrer && new URL(document.referrer);
+    const reader = new URL(imprint.href);
+    const readerFolder = new URL("./", reader).pathname;
+    if (history.state?.raceAlbumDepth == null && referrer?.origin === reader.origin &&
+        [reader.pathname, readerFolder].includes(referrer.pathname)) {
+      history.replaceState({ ...history.state, raceAlbumDepth: 1 }, "");
     }
+    imprint.addEventListener("click", event => {
+      const depth = history.state?.raceAlbumDepth;
+      if (!depth || history.length <= depth || event.button !== 0 || event.ctrlKey ||
+          event.metaKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      history.go(-depth);
+    });
   }
 
   const progressBar = document.querySelector(".topbar");
@@ -259,7 +253,10 @@
       previous.disabled = selected === 0;
       next.disabled = selected === events.length - 1;
       const hash = "#" + picker.value;
-      if (writeHash && hash !== location.hash) history.pushState(null, "", hash);
+      if (writeHash && hash !== location.hash) {
+        const depth = history.state?.raceAlbumDepth;
+        history.pushState(depth ? { raceAlbumDepth: depth + 1 } : null, "", hash);
+      }
       scheduleProgress();
     }
 
@@ -275,147 +272,6 @@
     next.addEventListener("click", () => showEvent(selected + 1, true));
     window.addEventListener("hashchange", fromFragment);
     fromFragment();
-  }
-
-  function setUpPhotos(dialog) {
-    const stage = dialog.querySelector(".photo-stage");
-    const status = stage.querySelector(".photo-status");
-    const caption = dialog.querySelector("#photo-title");
-    const origin = dialog.querySelector(".photo-dialog-caption a");
-    const close = dialog.querySelector("[data-photo-close]");
-    const previous = stage.querySelector('[data-photo-step="-1"]');
-    const next = stage.querySelector('[data-photo-step="1"]');
-    const counter = dialog.querySelector(".photo-count");
-    const decodedPhotos = new Map();
-    let dialogPhoto = stage.querySelector("img");
-    let previousFocus;
-    let queue = [];
-    let selected = -1;
-    let request = 0;
-
-    function showStatus(message = "") {
-      status.textContent = message;
-      status.hidden = !message;
-    }
-
-    function loadPhoto(url) {
-      const existing = decodedPhotos.get(url);
-      if (existing) return existing;
-      const image = new Image();
-      image.draggable = false;
-      image.src = url;
-      const decoded = image.decode().then(() => image, error => {
-        if (decodedPhotos.get(url) === decoded) decodedPhotos.delete(url);
-        throw error;
-      });
-      decodedPhotos.set(url, decoded);
-      return decoded;
-    }
-
-    function preloadNeighbors(index) {
-      const neighbors = [queue[index - 1], queue[index + 1]].filter(Boolean).map(link => link.href);
-      const nearby = new Set([dialogPhoto.src, ...neighbors]);
-      for (const url of decodedPhotos.keys()) {
-        if (!nearby.has(url)) decodedPhotos.delete(url);
-      }
-      for (const url of neighbors) loadPhoto(url).catch(() => {});
-    }
-
-    function updateArrows(index) {
-      const focused = document.activeElement;
-      previous.hidden = index === 0;
-      next.hidden = index === queue.length - 1;
-      if (focused === previous && previous.hidden) (next.hidden ? close : next).focus({ preventScroll: true });
-      if (focused === next && next.hidden) (previous.hidden ? close : previous).focus({ preventScroll: true });
-    }
-
-    function resetViewer() {
-      request++;
-      selected = -1;
-      decodedPhotos.clear();
-      dialogPhoto.hidden = true;
-      dialogPhoto.removeAttribute("src");
-      origin.hidden = counter.hidden = previous.hidden = next.hidden = true;
-      caption.textContent = "";
-      stage.style.removeProperty("--photo-ratio");
-      showStatus();
-    }
-
-    async function viewPhoto(index) {
-      const imageLink = queue[index];
-      if (!imageLink || index === selected) return;
-      selected = index;
-      const pending = ++request;
-      const thumb = imageLink.querySelector("img");
-      updateArrows(index);
-      showStatus();
-      const loading = setTimeout(() => {
-        if (pending === request) showStatus("Loading photo…");
-      }, 170);
-
-      let ready;
-      try {
-        ready = await loadPhoto(imageLink.href);
-      } catch {
-        if (pending === request && thumb.src !== imageLink.href) {
-          ready = await loadPhoto(thumb.src).catch(() => null);
-        }
-      } finally {
-        clearTimeout(loading);
-      }
-      if (!dialog.open || pending !== request) return;
-      if (!ready) {
-        showStatus("Photo unavailable");
-        return;
-      }
-
-      ready.alt = thumb.alt;
-      if (ready !== dialogPhoto) dialogPhoto.replaceWith(ready);
-      dialogPhoto = ready;
-      stage.style.setProperty("--photo-ratio", ready.naturalWidth / ready.naturalHeight);
-      const photo = imageLink.parentElement;
-      const photoCaption = photo.querySelector(".caption-text") ?? photo.querySelector("figcaption");
-      caption.textContent = photoCaption?.textContent || thumb.alt;
-      origin.href = imageLink.dataset.source;
-      origin.textContent = imageLink.dataset.credit || "Original source";
-      origin.hidden = false;
-      counter.hidden = queue.length <= 1;
-      counter.value = `${index + 1} / ${queue.length}`;
-      showStatus();
-      preloadNeighbors(index);
-    }
-
-    document.addEventListener("click", event => {
-      const imageLink = event.target.closest("[data-photo]");
-      if (!imageLink || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-      event.preventDefault();
-      if (dialog.open) return;
-      resetViewer();
-      const group = imageLink.closest("[data-lightbox-group]");
-      queue = group ? [...group.querySelectorAll("[data-photo]")] : [imageLink];
-      previousFocus = imageLink;
-      dialog.showModal();
-      viewPhoto(queue.indexOf(imageLink));
-    });
-    previous.addEventListener("click", () => viewPhoto(selected - 1));
-    next.addEventListener("click", () => viewPhoto(selected + 1));
-    dialog.addEventListener("keydown", event => {
-      if (event.altKey || event.ctrlKey || event.metaKey || queue.length < 2) return;
-      if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
-        event.preventDefault();
-        viewPhoto(selected + (event.key === "ArrowLeft" ? -1 : 1));
-      }
-    });
-    close.addEventListener("click", () => dialog.close());
-    dialog.addEventListener("click", event => {
-      if (event.target === dialog) dialog.close();
-    });
-    dialog.addEventListener("close", () => {
-      if (dialog.open) return;
-      resetViewer();
-      queue = [];
-      previousFocus?.focus({ preventScroll: true });
-    });
   }
 
   function setUpChart(chart) {
@@ -459,10 +315,8 @@
   }
 
   const album = document.querySelector("#album");
-  const photoDialog = document.querySelector("[data-photo-dialog]");
   const chart = document.querySelector(".chart");
 
   if (album) setUpAlbum(album);
-  if (typeof photoDialog?.showModal === "function") setUpPhotos(photoDialog);
   if (chart) setUpChart(chart);
 })();

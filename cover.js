@@ -366,9 +366,12 @@
     if (rect && startTime === null) choreograph(lastFrame);
   });
   observer.observe(pit);
-  reduce.addEventListener("change", finish);
+  reduce.addEventListener("change", (event) => {
+    if (event.matches) finish();
+  });
   window.SeasonCover = {
     start,
+    skip: finish,
     getPose: () => pose,
     getDock: parked,
     setVisible(value) {

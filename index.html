@@ -35,14 +35,17 @@
         background: #0a0d10;
       }
     </style>
-    <link rel="stylesheet" href="line.css?edition=collection" />
+    <link rel="stylesheet" href="icons.css" />
+    <link rel="stylesheet" href="line.css?edition=public-collection" />
     <link rel="stylesheet" href="cover.css?edition=print-type" />
+    <link rel="stylesheet" href="photo-viewer.css" />
     <link rel="preload" href="assets/cover/lettering.svg" as="image" />
     <script defer src="assets/cover/portrait.js"></script>
-    <script defer src="cover.js?edition=print-type"></script>
+    <script defer src="cover.js?edition=public-collection"></script>
     <script defer src="assets/sequence/book.js"></script>
     <script defer src="line-score.js?edition=photo-details"></script>
-    <script defer src="line.js?edition=collection"></script>
+    <script defer src="photo-viewer.js"></script>
+    <script defer src="line.js?edition=public-collection"></script>
   </head>
   <body>
     <main id="runway" aria-label="The 2026 season">
@@ -56,7 +59,10 @@
         <header class="mast">
           <span class="mast-brand"><i></i> F1 <b>/</b> 2026</span
           ><span id="location">Personal edition</span
-          ><button id="shortcut" hidden></button>
+          ><a id="shortcut" href="#collection">
+            <span class="icon icon--contents" aria-hidden="true"></span>
+            <span id="shortcut-label">Open Collection</span>
+          </a>
           <button
             id="pause"
             aria-label="Pause and reading options"
@@ -65,6 +71,7 @@
             <span></span><span></span>
           </button>
         </header>
+        <button id="skip-opening" type="button">Skip opening</button>
         <section id="pit" aria-labelledby="title">
           <div
             class="cover-portrait"
@@ -108,43 +115,51 @@
         <button id="ending" hidden class="word">
           Open your collection <span>⟶</span>
         </button>
+        <div id="track-controls" hidden>
+          <nav aria-label="Racing line stops">
+            <button type="button" data-command="back" aria-label="Previous stop" title="Previous stop">
+              <span class="icon icon--back" aria-hidden="true"></span>
+            </button>
+            <button type="button" id="accessible-passage">Read this stop</button>
+            <button type="button" data-command="forward" aria-label="Next stop" title="Next stop">
+              <span class="icon icon--next" aria-hidden="true"></span>
+            </button>
+          </nav>
+          <p>Scroll or swipe. Select a race title to read or a photo to enlarge.</p>
+        </div>
       </div>
     </main>
-    <button class="keyboard-passage" id="accessible-passage">
-      Read this passage
-    </button>
     <div class="sr" role="status" aria-live="polite" id="status"></div>
     <dialog id="rest" aria-labelledby="rest-title">
       <form method="dialog">
-        <button class="close" aria-label="Continue reading">×</button>
+        <button class="close" aria-label="Continue reading"><span class="icon icon--close" aria-hidden="true"></span></button>
       </form>
       <p class="eyebrow" id="rest-kicker">2026 Season</p>
       <h2 id="rest-title">Reading room</h2>
       <p id="rest-body"></p>
       <div class="rest-links">
         <button data-command="continue">
-          Continue the journey <span>→</span></button
-        ><button data-command="spread">Read this passage <span>↗</span></button
-        ><button data-command="back">Previous passage <span>←</span></button
-        ><button data-command="forward">Next passage <span>→</span></button
-        ><button data-command="collection" hidden>
-          Return to collection <span>↗</span></button
+          Continue Reading <span class="icon icon--next" aria-hidden="true"></span></button
+        ><button data-command="collection">
+          Exit to Collection <span class="icon icon--contents" aria-hidden="true"></span></button
+        ><button data-command="spread">Read this stop <span class="icon icon--open" aria-hidden="true"></span></button
+        ><button data-command="back">Previous stop <span class="icon icon--back" aria-hidden="true"></span></button
+        ><button data-command="forward">Next stop <span class="icon icon--next" aria-hidden="true"></span></button
         ><button data-command="garage">
-          Return to the cover <span>↶</span>
+          Back to Cover <span class="icon icon--back" aria-hidden="true"></span>
         </button>
       </div>
       <p class="help">
-        Scroll, swipe or use the arrow keys. Select a photograph to read its
-        passage.
+        Scroll, swipe or use the arrow keys. Select a photograph to enlarge it.
       </p>
       <a class="credit-link" href="assets/cars/CREDITS.md"
         >Car model credits ↗</a
       >
     </dialog>
     <dialog id="detail" aria-labelledby="detail-title">
-      <form method="dialog">
-        <button class="close" aria-label="Back to the racing line">×</button>
-      </form>
+      <button type="button" class="close" id="detail-close" aria-label="Close passage">
+        <span class="icon icon--close" aria-hidden="true"></span>
+      </button>
       <p class="eyebrow" id="detail-label"></p>
       <h2 id="detail-title"></h2>
       <div id="detail-body"></div>
@@ -152,19 +167,24 @@
     <section id="library" hidden aria-labelledby="lib-title">
       <header class="lib-mast">
         <span class="mast-brand"><i></i> F1 <b>/</b> 2026</span
-        ><span>Roger Gong</span>
+        ><a href="#cover"><span class="icon icon--back" aria-hidden="true"></span> Back to Cover</a>
       </header>
       <div class="lib-head">
         <h1 id="lib-title" tabindex="-1">The collection.</h1>
-        <a class="lib-replay" href="#start">Replay the opening <span aria-hidden="true">↗</span></a>
+        <div class="lib-actions">
+          <a id="lib-resume" class="lib-replay" href="#read"><span id="lib-resume-label">Start Reading</span> <span class="icon icon--next" aria-hidden="true"></span></a>
+          <a id="lib-restart" class="lib-replay" href="#read" data-start-at="3" hidden>Start from Barcelona</a>
+          <a class="lib-replay" href="#start">Replay the opening <span class="icon icon--open" aria-hidden="true"></span></a>
+        </div>
       </div>
       <nav id="shelves" aria-label="Collection sections">
-        <a href="#collection">Story</a>
-        <a href="#collection/races">Grands Prix</a>
+        <a href="#collection">Grands Prix</a>
+        <a href="#collection/story">Story</a>
         <a href="#collection/reference">Reference</a>
       </nav>
       <div id="shelf"></div>
     </section>
+    <dialog aria-label="Photo viewer" class="photo-dialog" data-photo-dialog></dialog>
     <noscript
       ><style>
         #runway {

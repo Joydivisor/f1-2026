@@ -15,6 +15,7 @@
     detail = $("#detail"),
     library = $("#library"),
     ending = $("#ending");
+  const trackControls = $("#track-controls");
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const mix = (a, b, t) => a + (b - a) * t;
   const smooth = (t) => t * t * (3 - 2 * t);
@@ -26,8 +27,7 @@
     saved = JSON.parse(localStorage.getItem(key)) || {};
   } catch {}
   let selected = carNames.includes(saved.car) ? saved.car : carNames[0];
-  let finished = saved.finished === true,
-    paused = saved.paused === true;
+  let finished = saved.finished === true;
   let lastPosition = Number.isFinite(saved.position) ? saved.position : 0;
   let frontier = clamp(Number(saved.frontier) || 0, 0, 1),
     pendingLanding = false;
@@ -45,6 +45,7 @@
     raf = 0,
     writeTimer = 0,
     current,
+    controlField,
     lastActive = "",
     assets,
     lastPose = "";
@@ -53,7 +54,7 @@
     goingTo = null,
     travelPosition = 0,
     lastFrame = 0;
-  let openingVisit = false;
+  let openingVisit = true;
   let activeHash = location.hash;
   const make = (tag, cls, text) => {
     const node = document.createElement(tag);
@@ -63,9 +64,8 @@
   };
   view.addEventListener("click", (e) => {
     if (
-      e.target.closest("button,a") ||
-      rest.open ||
-      detail.open ||
+      e.target.closest("button,a,#track-controls") ||
+      document.querySelector("dialog[open]") ||
       e.detail === 0 ||
       cam < W * 0.48 ||
       performance.now() - lastGesture < 400
@@ -92,13 +92,14 @@
       }
     } catch {}
     // Viewing the title sequence is independent of the reader's bookmark.
-    if (mode === "route" && !openingVisit && limit && location.hash === activeHash) {
+    if (mode === "route" && !openingVisit && limit && location.hash === activeHash &&
+        history.state?.passageReturn !== "line") {
       if (history.state?.linePosition !== lastPosition) {
         try {
           history.replaceState({ ...history.state, linePosition: lastPosition, lineHash: activeHash }, "");
         } catch {}
       }
-      saved = { ...saved, position: lastPosition, at: location.hash, paused };
+      saved = { ...saved, position: lastPosition, page: currentMark(lastPosition * limit).page, at: location.hash };
     }
     Object.assign(saved, { car: selected, frontier, finished });
     try { localStorage.setItem(key, JSON.stringify(saved)); } catch {}
@@ -141,15 +142,15 @@
   function pixel(x) {
     return origin + x * U;
   }
-  function carAnchor() {
-    const t = smooth(clamp(cam / (origin * 1.22), 0, 1));
+  function carAnchor(position = cam) {
+    const t = smooth(clamp(position / (origin * 1.22), 0, 1));
     return mix(dock.x, W * (small ? 0.28 : 0.307), t);
   }
   function coordFor(mark) {
     return clamp(pixel(mark.x) - W * (small ? 0.045 : 0.15), 0, limit);
   }
-  function currentMark() {
-    const x = (cam + carAnchor() - origin) / U;
+  function currentMark(position = cam) {
+    const x = (position + carAnchor(position) - origin) / U;
     return score.marks.reduce(
       (a, b) => (b.x <= x + 0.09 ? b : a),
       score.marks[0],
@@ -176,6 +177,7 @@
       data = page.images[item.index];
       image = make("img");
       image.alt = data.alt || page.title;
+      image.draggable = false;
       image.decoding = "async";
       element.append(image);
       if (item.caption) element.append(make("figcaption", "", item.caption));
@@ -183,6 +185,13 @@
       if (item.label) element.append(make("small", "", item.label));
       if (item.title) {
         const heading = make("h2", "", item.title);
+        if (item.style === "race") {
+          heading.classList.add("race-stop");
+          heading.addEventListener("click", (e) => {
+            e.stopPropagation();
+            if (performance.now() - lastGesture > 400) openPassage(item.page);
+          });
+        }
         if (!["voice", "stat"].includes(item.style)) {
           heading.setAttribute("aria-label", item.title);
           heading.replaceChildren();
@@ -202,7 +211,8 @@
         if (performance.now() - lastGesture > 400 && cam > W * 0.5) {
           e.stopPropagation();
           stop();
-          showDetail(item.page, item.index);
+          suspend();
+          window.SeasonPhotos?.open(photosFor(page), item.index);
         }
       });
     }
@@ -491,7 +501,12 @@
     lastFrame = time;
     cam = clamp(window.scrollY * factor, 0, limit);
     if (openingVisit && cam > 1) leaveOpening();
-    updateShortcut();
+    const field = fieldAt((cam + W * 0.15 - origin) / U);
+    if (field !== controlField) {
+      controlField = field;
+      trackControls.style.color = field.ink;
+      trackControls.style.setProperty("--track-paper", field.paper);
+    }
     const anchor = carAnchor();
     world.style.transform = "translate3d(" + -cam + "px,0,0)";
     foreground.style.transform = world.style.transform;
@@ -578,7 +593,7 @@
       $("#location").textContent = where;
       $("#status").textContent = where;
       const p = byPage(current.page);
-      $("#accessible-passage").textContent = "Read " + p.title;
+      $("#accessible-passage").setAttribute("aria-label", "Read this stop · " + (p.race || p.title));
       lastActive = where;
     }
     // A deep link or End key can visit the finish without completing the first drive.
@@ -635,10 +650,9 @@
     moveTo(from * factor + direction * W * (small ? 0.72 : 0.65));
   }
   function pause() {
-    if (mode !== "route" || rest.open || detail.open) return;
+    if (mode !== "route" || document.querySelector("dialog[open]")) return;
     stop();
-    paused = true;
-    save();
+    suspend();
     const p = byPage(currentMark().page);
     $("#rest-title").textContent = cam < W * 0.54 ? "The cover" : p.title;
     $("#rest-kicker").textContent =
@@ -653,30 +667,51 @@
       cam < W * 0.54
         ? "Follow the season from winter testing."
         : p.body[0] || p.kicker;
-    document.querySelector('[data-command="collection"]').hidden = !finished;
+    for (const control of rest.querySelectorAll('[data-command="spread"], [data-command="back"], [data-command="forward"]'))
+      control.hidden = openingVisit;
     rest.showModal();
   }
   function passage(direction) {
-    const now = (cam + W * 0.15 - origin) / U;
-    const mark =
-      direction === 1
-        ? score.marks.find((m) => m.x > now + 0.11)
-        : [...score.marks].reverse().find((m) => m.x < now - 0.11);
-    rest.close();
+    const stops = direction === 1 ? score.marks : [...score.marks].reverse();
+    const position = goingTo === null || launchTime !== null ? cam : goingTo * factor;
+    const mark = stops.find(m => direction * (coordFor(m) - position) > U * 0.11);
+    if (rest.open) rest.close();
+    if (openingVisit) leaveOpening();
     moveTo(mark ? coordFor(mark) : direction === 1 ? limit : 0);
   }
-  function showDetail(n, photoIndex = null) {
+  function icon(name) {
+    const symbol = make("span", "icon icon--" + name);
+    symbol.setAttribute("aria-hidden", "true");
+    return symbol;
+  }
+  function photosFor(page) {
+    return page.images.map(photo => ({
+      src: photo.src, alt: photo.alt || page.title,
+      source: "spreads.html#p" + page.n, credit: "Original page " + page.n,
+    }));
+  }
+  function passageHash(p) {
+    return p.round ? "#round-" + pad(p.round) : "#p" + p.n;
+  }
+  function showDetail(n) {
     const p = byPage(n);
     $("#detail-title").textContent = p.title;
-    $("#detail-label").textContent = p.kicker || p.chapter;
+    $("#detail-label").textContent = [p.kicker || p.race || p.chapter, p.date].filter(Boolean).join(" · ");
     const body = $("#detail-body");
     body.replaceChildren();
-    if (photoIndex !== null && p.images[photoIndex]) {
-      const record = p.images[photoIndex],
-        photo = make("img");
-      photo.alt = record.alt || p.title;
-      photo.src = record.src;
-      body.append(photo);
+    const photos = photosFor(p);
+    if (photos.length) {
+      const figure = make("figure", "passage-photo");
+      const button = make("button", "passage-enlarge");
+      button.type = "button";
+      button.setAttribute("aria-label", "Enlarge photo · " + photos[0].alt);
+      const photo = make("img");
+      photo.alt = photos[0].alt;
+      photo.src = photos[0].src;
+      button.append(photo, icon("enlarge"));
+      button.addEventListener("click", () => window.SeasonPhotos?.open(photos, 0, button));
+      figure.append(button);
+      body.append(figure);
     }
     for (const quote of p.quotes || [])
       body.append(make("blockquote", "", quote));
@@ -685,16 +720,34 @@
     for (const text of p.body) body.append(make("p", "", text));
     if (p.podium)
       body.append(make("p", "", "Podium  ·  " + p.podium.join("  /  ")));
-    const a = make("a", "", "Read original page " + n + " ↗");
+    const actions = make("div", "passage-links");
+    if (p.round) {
+      const round = "round-" + pad(p.round);
+      const album = make("a", "", "View Event Album ");
+      album.href = "album.html?from=" + round + "#album-r" + pad(p.round);
+      album.append(icon("open"));
+      actions.append(album);
+    }
+    if (mode === "collection" && score.marks.some(mark => mark.page === n)) {
+      const follow = make("button", "", "Follow the line from here ");
+      follow.type = "button";
+      follow.append(icon("next"));
+      follow.addEventListener("click", () => startAt(n));
+      actions.append(follow);
+    }
+    const a = make("a", "", "Read original page " + n + " ");
     a.href = "spreads.html#p" + n;
-    body.append(a);
+    a.append(icon("open"));
+    actions.append(a);
     if (p.kind === "note") {
-      const study = make("a", "", "Open engineering study ↗");
+      const study = make("a", "", "Open engineering study ");
       study.href =
         "anatomy.html#" +
         ({ 5: "power", 6: "aero", 7: "rear", 32: "macarena" }[n] || "power");
-      body.append(document.createElement("br"), study);
+      study.append(icon("open"));
+      actions.append(study);
     }
+    body.append(actions);
     if (p.urls?.length) {
       const refs = make("details"),
         summary = make("summary", "", "Sources");
@@ -708,24 +761,48 @@
     }
     if (rest.open) rest.close();
     detail.showModal();
+    detail.scrollTop = 0;
+  }
+  function openPassage(n) {
+    if (detail.open) return;
+    suspend();
+    navigate(passageHash(byPage(n)), { passageReturn: "line", linePosition: lastPosition });
+  }
+  function closePassage() {
+    if (!detail.open) return;
+    detail.close();
+    if (history.state?.fromCollection || history.state?.passageReturn === "line") {
+      history.back();
+    } else {
+      history.replaceState(null, "", "#collection");
+      readLocation();
+    }
   }
   function hashSet(hash) {
     if (location.hash !== hash) history.pushState(null, "", hash);
     activeHash = location.hash;
   }
+  function navigate(hash, state) {
+    if (location.hash !== hash) history.pushState(state ?? null, "", hash);
+    readLocation();
+  }
+  function startAt(page) {
+    navigate("#read", { startAt: page });
+  }
   function showRoute(position) {
     lastPosition = clamp(position, 0, 1);
     mode = "route";
-    $("#accessible-passage").hidden = false;
     library.hidden = true;
     $("#runway").hidden = false;
+    updateReadingControls();
     arrange();
     moveTo(position * limit, false);
     view.focus({ preventScroll: true });
   }
   const sections = {
-    collection: "Story",
+    collection: "Grands Prix",
     "collection/races": "Grands Prix",
+    "collection/story": "Story",
     "collection/reference": "Reference",
   };
   const acts = [8, 17, 24, 33].map((n, i) => {
@@ -738,39 +815,40 @@
   function leaveOpening() {
     openingVisit = false;
     hashSet("#read");
-    paused = false;
+    updateReadingControls();
   }
-  function updateShortcut() {
-    const shortcut = $("#shortcut");
-    shortcut.hidden = !(finished || (openingVisit && saved.position > 0));
-    const title = finished ? "Collection" : "Continue reading";
+  function updateReadingControls() {
+    const shortcut = $("#shortcut-label");
+    const title = openingVisit ? "Open Collection" : "Exit to Collection";
     if (shortcut.textContent !== title) shortcut.textContent = title;
+    trackControls.hidden = openingVisit;
+    const resume = openingVisit && !["#start", "#garage"].includes(activeHash) && saved.position > 0;
+    $("#depart").firstChild.textContent = resume ? "Continue Reading " : "Follow the season ";
   }
-  function returnToCollection() {
-    if (history.state?.fromCollection) history.back();
-    else openCollection();
-  }
-  function openCollection(write = true) {
-    if (!finished) return;
+  function exitToCollection(hash = "#collection") {
     stop();
-    if (write) save();
+    suspend();
+    navigate(hash);
+  }
+  function openCollection(route = location.hash.slice(1)) {
+    stop();
     mode = "collection";
     openingVisit = false;
     window.SeasonCover.setVisible(false);
-    $("#accessible-passage").hidden = true;
     $("#runway").hidden = true;
     library.hidden = false;
-    if (write) hashSet("#collection");
-    const route = location.hash.slice(1);
+    $("#lib-resume-label").textContent = saved.position > 0 ? "Continue Reading" : "Start from Barcelona";
+    $("#lib-restart").hidden = !(saved.position > 0);
     document.querySelectorAll("#shelves a").forEach(a => {
-      if (a.hash === location.hash) a.setAttribute("aria-current", "page");
+      const section = route === "collection/races" ? "collection" : route;
+      if (a.hash === "#" + section) a.setAttribute("aria-current", "page");
       else a.removeAttribute("aria-current");
     });
     const shelf = $("#shelf");
     shelf.replaceChildren();
-    if (route === "collection/races") raceIndex(shelf);
+    if (route === "collection/story") storyIndex(shelf);
     else if (route === "collection/reference") referenceIndex(shelf);
-    else storyIndex(shelf);
+    else raceIndex(shelf);
     const entry = history.state || {};
     const focus = [...library.querySelectorAll("a")].find(a =>
       a.getAttribute("href") === entry.focusLink);
@@ -787,18 +865,18 @@
     if (!href.startsWith("#") || href === location.hash) return;
     e.preventDefault();
     const fromCollection = location.hash;
-    const destination = a.closest("#shelves") ? { focusLink: href } :
-      /^#p\d+$/.test(href) ? { fromCollection } : null;
-    history.pushState(destination, "", href);
-    readLocation(false);
+    const destination = a.dataset.startAt ? { startAt: Number(a.dataset.startAt) } :
+      a.closest("#shelves") ? { focusLink: href } :
+      /^#(?:p\d+|round-\d+)$/.test(href) ? { fromCollection, shelfY: scrollY, focusLink: href } : null;
+    navigate(href, destination);
   });
 
   function indexLink(title, href, label) {
     const link = make("a", "index-row");
     link.href = href;
     link.append(make("span", "folio", label), make("span", "index-name", title));
-    const arrow = make("span", "index-arrow", "↗");
-    arrow.setAttribute("aria-hidden", "true");
+    const arrow = icon(href.startsWith("#") ? "next" : "open");
+    arrow.classList.add("index-arrow");
     link.append(arrow);
     return link;
   }
@@ -815,7 +893,8 @@
   }
   function storyIndex(shelf) {
     shelf.className = "editorial-pair";
-    shelf.append(leadPlate(49, "Epilogue  /  Abu Dhabi", "#p49"));
+    shelf.append(finished ? leadPlate(49, "Epilogue  /  Abu Dhabi", "#p49") :
+      leadPlate(3, "Prologue  /  Winter testing", "#p3"));
     const list = make("div", "story-acts");
     list.append(indexLink(byPage(3).title, "#p3", "Prologue"));
     for (const { page, numeral } of acts)
@@ -824,34 +903,41 @@
   }
   function raceIndex(shelf) {
     shelf.className = "race-index";
+    const bookmark = saved.position > 0 && limit ? saved.page || currentMark(saved.position * limit).page : null;
     for (const { page, races, numeral } of acts) {
       const section = make("section", "race-act"), head = make("header");
       head.append(make("span", "folio", "Act " + numeral), make("h2", "", page.title));
       const list = make("div", "race-rows");
-      for (const race of races)
-        list.append(indexLink(race.race, "#p" + race.n, pad(race.round)));
+      for (const race of races) {
+        const row = indexLink(race.race, passageHash(race), pad(race.round));
+        if (race.n === bookmark) {
+          row.dataset.bookmark = "";
+          row.setAttribute("aria-label", race.race + " · Reading bookmark");
+          row.querySelector(".index-name").append(make("small", "bookmark-label", "Bookmark"));
+        }
+        list.append(row);
+      }
       section.append(head, list);
       shelf.append(section);
     }
   }
   function referenceIndex(shelf) {
     shelf.className = "reference-index";
-    const source = name => name + "?from=collection";
     shelf.append(leadPlate(3, "Original edition  /  58 pages",
-      source("spreads.html") + "#p1", byPage(1).title));
+      "spreads.html#p1", byPage(1).title));
     const modules = make("div", "reference-rows");
     for (const [title, file, label] of [
       ["Engineering notebook", "anatomy.html", "Studies"],
       ["Team radio", "radio.html", "Voices"],
       ["Photographic album", "album.html", "Images"],
       ["Results & standings", "archive.html", "Records"],
-    ]) modules.append(indexLink(title, source(file), label));
+    ]) modules.append(indexLink(title, file, label));
     const details = make("details", "page-index");
     details.append(make("summary", "", "Original page index"));
     const list = make("ol");
     for (const p of pages) {
       const item = make("li");
-      item.append(indexLink(p.title, source("spreads.html") + "#p" + p.n, pad(p.n)));
+      item.append(indexLink(p.title, "spreads.html#p" + p.n, pad(p.n)));
       list.append(item);
     }
     details.append(list);
@@ -882,29 +968,43 @@
     "last-word": 33,
     finale: 44,
   };
-  function readLocation(initial) {
+  const referencePages = {
+    album: "album", engineering: "anatomy", archive: "archive", credits: "archive", radio: "radio",
+  };
+  function readLocation() {
     if (rest.open) rest.close();
     if (detail.open) detail.close();
     activeHash = location.hash;
     const h = activeHash.slice(1);
     stop();
-    if (h === "start" || h === "garage") {
-      openingVisit = true;
-      paused = false;
-      showRoute(0);
-      window.SeasonCover.setVisible(true);
-      window.SeasonCover.start(true);
+    const reference = Object.hasOwn(referencePages, h) ? referencePages[h] :
+      (/^album-(?:r\d{2}|t0[1-3])$/.test(h) ? "album" :
+      /^note-(?:power|aero|rear|macarena)$/.test(h) ? "anatomy" : "");
+    if (reference) {
+      location.replace(reference + ".html" + activeHash);
       return;
     }
-    openingVisit = false;
-    if (Object.hasOwn(sections, h) || (!h && finished && initial)) {
-      if (finished) {
-        if (!h) history.replaceState(history.state, "", "#collection");
-        openCollection(false);
-      } else {
-        // A shared index never grants completion or discards a partial drive.
-        history.replaceState(null, "", saved.position > 0 ? "#read" : "#start");
-        readLocation(true);
+    const replay = h === "start" || h === "garage";
+    if (replay || !h || h === "cover" || h === "top") {
+      openingVisit = true;
+      showRoute(0);
+      window.SeasonCover.setVisible(true);
+      if (replay) window.SeasonCover.start(true);
+      return;
+    }
+    if (Object.hasOwn(sections, h)) {
+      openCollection(h);
+      return;
+    }
+    const state = history.state || {};
+    if (h === "read") {
+      openingVisit = false;
+      const restored = state.lineHash === activeHash && Number.isFinite(state.linePosition);
+      showRoute(restored ? state.linePosition : Number(saved.position) || 0);
+      if (!restored && (state.startAt || !(saved.position > 0))) {
+        const mark = score.marks.find(m => m.page === state.startAt) || score.marks[0];
+        pendingLanding = Boolean(state.startAt);
+        moveTo(coordFor(mark), false);
       }
       return;
     }
@@ -915,35 +1015,31 @@
       : round
         ? pages.find((p) => p.round === +round[1])?.n
         : legacy[h];
-    const reloaded =
-      initial &&
-      performance.getEntriesByType("navigation")[0]?.type === "reload" &&
-      (saved.at || "") === location.hash;
-    const restored = reloaded ? saved.position :
-      history.state?.lineHash === activeHash ? history.state.linePosition : undefined;
-    const pos = Number.isFinite(restored)
-      ? restored
-      : (initial && !h) || h === "read"
-        ? Number(saved.position) || 0
-        : 0;
-    paused = !!saved.paused && (reloaded || !h || h === "read");
-    showRoute(pos);
-    if (reloaded && Number.isFinite(restored)) {
-      if (paused) pause();
+    if (!byPage(n)) {
+      history.replaceState(null, "", "#collection");
+      activeHash = location.hash;
+      openCollection();
       return;
     }
-    if (!initial && Number.isFinite(restored)) return;
-    if (n && byPage(n)) {
-      const mark = score.marks.find((m) => m.page === n);
-      if (mark) {
-        pendingLanding = true;
-        moveTo(coordFor(mark), false);
-      } else showDetail(n);
-    } else if (!h && initial && paused) pause();
+    if (state.passageReturn === "line") {
+      openingVisit = false;
+      showRoute(state.linePosition);
+    } else {
+      const shelf = state.fromCollection?.slice(1);
+      openCollection(Object.hasOwn(sections, shelf) ? shelf : "collection");
+    }
+    showDetail(n);
   }
-  rest.addEventListener("close", () => {
-    paused = false;
-    writeSoon();
+  $("#shortcut").addEventListener("click", e => {
+    if (e.button !== 0 || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
+    e.preventDefault();
+    exitToCollection();
+  });
+  $("#skip-opening").addEventListener("click", () => window.SeasonCover.skip());
+  $("#detail-close").addEventListener("click", closePassage);
+  detail.addEventListener("cancel", e => {
+    e.preventDefault();
+    closePassage();
   });
   document.addEventListener("click", (e) => {
     const b = e.target.closest("button");
@@ -954,45 +1050,36 @@
     }
     const action = b.dataset.command;
     if (b.id === "pause") pause();
-    if (b.id === "accessible-passage") showDetail(currentMark().page);
+    if (b.id === "accessible-passage") openPassage(currentMark().page);
     if (b.id === "depart") {
-      if (openingVisit) leaveOpening();
-      moveTo(coordFor(score.marks[0]));
-    }
-    if (b.id === "shortcut") {
-      if (finished) returnToCollection();
-      else {
-        const bookmark = saved.position;
-        leaveOpening();
-        moveTo(bookmark * limit, false);
-      }
+      const resume = !["#start", "#garage"].includes(activeHash) && saved.position > 0;
+      leaveOpening();
+      moveTo(resume ? saved.position * limit : coordFor(score.marks[0]), !resume);
     }
     if (b.id === "ending" && cam >= limit - 14) {
       if (finished || frontier > 0.995) {
         finished = true;
-        openCollection();
+        exitToCollection("#collection/story");
       } else moveTo(Math.max(0, frontier * limit - W * 0.1), false);
     }
     if (action === "continue") rest.close();
-    if (action === "spread") showDetail(currentMark().page);
+    if (action === "spread" && !openingVisit) openPassage(currentMark().page);
     if (action === "forward" || action === "back")
       passage(action === "forward" ? 1 : -1);
     if (action === "garage") {
       rest.close();
-      save();
-      hashSet("#start");
-      readLocation(false);
+      suspend();
+      navigate("#cover");
     }
     if (action === "collection") {
       rest.close();
-      returnToCollection();
+      exitToCollection();
     }
   });
   addEventListener("keydown", (e) => {
     if (
       mode !== "route" ||
-      rest.open ||
-      detail.open ||
+      document.querySelector("dialog[open]") ||
       e.ctrlKey ||
       e.metaKey ||
       e.altKey
@@ -1033,8 +1120,7 @@
         !e.cancelable ||
         e.ctrlKey ||
         e.metaKey ||
-        rest.open ||
-        detail.open ||
+      document.querySelector("dialog[open]") ||
         window.visualViewport?.scale > 1.01
       )
         return;
@@ -1132,7 +1218,7 @@
     { passive: true },
   );
   function recordTravel(position) {
-    if (!pendingLanding && limit && position <= frontier * limit + W * 1.85)
+    if (!openingVisit && !pendingLanding && limit && position <= frontier * limit + W * 1.85)
       frontier = Math.max(frontier, clamp(position / limit, 0, 1));
   }
   addEventListener(
@@ -1160,7 +1246,7 @@
     moveTo(pos * limit, false);
   });
   resizeObserver.observe(view);
-  addEventListener("hashchange", () => readLocation(false));
+  addEventListener("hashchange", readLocation);
   function suspend() {
     if (mode === "route" && limit)
       lastPosition = clamp((scrollY * factor) / limit, 0, 1);
@@ -1179,10 +1265,10 @@
   });
   if (!["#start", "#garage"].includes(location.hash)) window.SeasonCover.start(false);
   addEventListener("pageshow", e => {
-    if (e.persisted && ["#start", "#garage"].includes(location.hash)) readLocation(false);
+    if (e.persisted && ["#start", "#garage"].includes(location.hash)) readLocation();
   });
   if ("scrollRestoration" in history) history.scrollRestoration = "manual";
   selectCar(selected);
   arrange();
-  readLocation(true);
+  readLocation();
 })();

@@ -1,8 +1,6 @@
 (() => {
   "use strict";
   const pages = window.SeasonBook;
-  document.querySelector("#collection-return").hidden =
-    new URLSearchParams(location.search).get("from") !== "collection";
   const first = 3,
     last = 49;
   const legacy = {
@@ -204,6 +202,7 @@
     collection.hidden = name !== "collection";
     rest.hidden = name !== "rest";
     pause.hidden = name !== "read";
+    $("#book-exit").hidden = name === "rest";
     specimen.hidden = !["read", "garage"].includes(name);
     $("#cue").hidden = true;
     if (name !== "read") {
@@ -646,7 +645,7 @@
     "</a>";
   function showCollection(write = true) {
     if (!saved.finished) {
-      resume();
+      location.replace("index.html#collection/reference");
       return;
     }
     remember();
@@ -667,7 +666,7 @@
       );
     };
     collection.innerHTML =
-      '<header class="collection-head"><p class="eyeline">Roger Gong / The 2026 season</p><h1 id="collection-title">The collection.</h1><button class="word-action" data-action="replay">Replay from winter <span aria-hidden="true">→</span></button></header>' +
+      '<header class="collection-head"><p class="eyeline">Roger Gong / The 2026 season</p><h1 id="collection-title">Original book index.</h1><button class="word-action" data-action="replay">Replay from winter <span aria-hidden="true">→</span></button></header>' +
       '<div class="collection-grid">' +
       shelf(34, "Mexico City / Round 19") +
       shelf(46, "Yas Marina / The final radio") +
@@ -884,7 +883,6 @@
       if (action === "start") start();
       if (action === "hub") showCollection();
       if (action === "resume") resume();
-      if (action === "leave") showRest();
       if (action === "next" || action === "back")
         step(action === "next" ? 1 : -1);
       return;

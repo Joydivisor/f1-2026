@@ -14,7 +14,7 @@
 
 ## 沿赛车线阅读
 
-[从五盏红灯开始](index.html#start)。选定赛车后，用滚轮、触屏轻扫或方向键从冬测读到收官。点照片可查看原文，Esc 可暂停。五灯入口每次都会重播，书签和读完后解锁的陈列室保存在当前浏览器。系统开启减少动态效果时直接显示封面。
+[打开目录](index.html#collection)可以直接查阅 23 站赛记、相册和资料。[从五盏红灯开始](index.html#start)可以重播开场，选定赛车后用滚轮、轻扫或方向键沿赛车线阅读。用 **Read this stop** 打开赛记，点图片则直接放大。阅读中随时点 **Exit to Collection**，之后从目录的 **Continue Reading** 回到浏览器中保存的位置。开场可跳过，系统开启减少动态效果时直接显示封面。
 
 [原册 58 页](spreads.html#p1) · [赛车模型、作者与许可](assets/cars/CREDITS.md) · [阅读字体与许可](assets/fonts/sequence/)
 
@@ -53,10 +53,13 @@ python -m http.server 8000
 
 ```text
 index.html                       纪念册封面
-season.html, album.html          赛季叙事与分站相册
+line.js, line-score.js           赛车线、阅读位置与公共目录
+season.html, album.html          赛季旧链接与分站相册
+spreads.html, sequence.js        58 页原册
 anatomy.html, engineering.js     工程笔记与交互图解
 archive.html, radio.html         积分、赛果、资料来源与车队无线电
-styles.css, site.js              全站样式与导航、翻图等交互
+styles.css, site.js              相册与资料页的样式和交互
+icons.css, photo-viewer.js        共用图标与照片预览
 assets/                          照片、技术图版、字体与标识
 docs/season-preview.webp          README 封面预览
 ```
