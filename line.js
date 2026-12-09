@@ -1,0 +1,1188 @@
+(() => {
+  "use strict";
+  const $ = (s) => document.querySelector(s);
+  const score = window.RacingScore,
+    pages = window.SeasonBook;
+  const view = $("#view"),
+    world = $("#world"),
+    foreground = $("#foreground"),
+    pit = $("#pit"),
+    machine = $("#machine");
+  const track = $("#ink").getContext("2d"),
+    carCanvas = machine.querySelector("canvas");
+  const carContext = carCanvas.getContext("2d");
+  const rest = $("#rest"),
+    detail = $("#detail"),
+    library = $("#library"),
+    ending = $("#ending");
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const mix = (a, b, t) => a + (b - a) * t;
+  const smooth = (t) => t * t * (3 - 2 * t);
+  const carNames = ["rosso-qvist", "argent-f226", "midnight-tevy"];
+  const motion = matchMedia("(prefers-reduced-motion: reduce)");
+  const key = "rg.racing-line.2026.1";
+  let saved = {};
+  try {
+    saved = JSON.parse(localStorage.getItem(key)) || {};
+  } catch {}
+  let selected = carNames.includes(saved.car) ? saved.car : carNames[0];
+  let finished = saved.finished === true,
+    paused = saved.paused === true;
+  let lastPosition = Number.isFinite(saved.position) ? saved.position : 0;
+  let frontier = clamp(Number(saved.frontier) || 0, 0, 1),
+    pendingLanding = false;
+  let mode = "route",
+    W = 0,
+    H = 0,
+    U = 0,
+    origin = 0,
+    dock = null,
+    mergeX = 0,
+    limit = 0,
+    factor = 1,
+    cam = 0;
+  let small = false,
+    raf = 0,
+    writeTimer = 0,
+    current,
+    lastActive = "",
+    assets,
+    lastPose = "";
+  let travelEase = 110,
+    launchTime = null,
+    goingTo = null,
+    travelPosition = 0,
+    lastFrame = 0;
+  let openingVisit = false;
+  let activeHash = location.hash;
+  const make = (tag, cls, text) => {
+    const node = document.createElement(tag);
+    if (cls) node.className = cls;
+    if (text) node.textContent = text;
+    return node;
+  };
+  view.addEventListener("click", (e) => {
+    if (
+      e.target.closest("button,a") ||
+      rest.open ||
+      detail.open ||
+      e.detail === 0 ||
+      cam < W * 0.48 ||
+      performance.now() - lastGesture < 400
+    )
+      return;
+    moveBy(e.clientX < W * 0.28 ? -1 : 1);
+  });
+  let lastGesture = -Infinity;
+  const byPage = (n) => pages[n - 1];
+  const fieldAt = (x) =>
+    score.fields.reduce(
+      (field, next) => (next.x <= x ? next : field),
+      score.fields[0],
+    );
+  function save() {
+    clearTimeout(writeTimer);
+    writeTimer = 0;
+    try {
+      const other = JSON.parse(localStorage.getItem(key));
+      if (other) {
+        finished ||= other.finished === true;
+        frontier = Math.max(frontier, clamp(Number(other.frontier) || 0, 0, 1));
+        if (openingVisit || mode === "collection") saved = other;
+      }
+    } catch {}
+    // Viewing the title sequence is independent of the reader's bookmark.
+    if (mode === "route" && !openingVisit && limit && location.hash === activeHash) {
+      if (history.state?.linePosition !== lastPosition) {
+        try {
+          history.replaceState({ ...history.state, linePosition: lastPosition, lineHash: activeHash }, "");
+        } catch {}
+      }
+      saved = { ...saved, position: lastPosition, at: location.hash, paused };
+    }
+    Object.assign(saved, { car: selected, frontier, finished });
+    try { localStorage.setItem(key, JSON.stringify(saved)); } catch {}
+  }
+  function writeSoon() {
+    if (!writeTimer) writeTimer = setTimeout(save, 150);
+  }
+  // All landmarks, the ink and the vehicle use the same world coordinate.
+  function lineY(x) {
+    const p = (x - origin) / U;
+    const points = score.bends;
+    let lo = 0,
+      hi = points.length - 1;
+    while (lo < hi) {
+      const mid = (lo + hi) >>> 1;
+      if (points[mid].x < p) lo = mid + 1;
+      else hi = mid;
+    }
+    const right = points[lo],
+      left = points[Math.max(0, lo - 1)];
+    const t =
+      right === left
+        ? 0
+        : smooth(clamp((p - left.x) / (right.x - left.x), 0, 1));
+    const base = mix(left.height, right.height, t);
+    const bend = small ? mix(0.53, base, 0.74) : base;
+    return H * bend;
+  }
+  function roadY(x) {
+    const t = smooth(clamp(x / origin, 0, 1));
+    return mix(H * (small ? 0.638 : 0.555), lineY(x), t);
+  }
+  // The parking place and the first Barcelona apex are the two ends of one lane.
+  // Both ends have horizontal tangents, so the join to the original road is smooth.
+  function racingY(x) {
+    if (x >= mergeX) return roadY(x);
+    const t = smooth(clamp((x - dock.x) / (mergeX - dock.x), 0, 1));
+    return mix(dock.y, roadY(mergeX), t);
+  }
+  function pixel(x) {
+    return origin + x * U;
+  }
+  function carAnchor() {
+    const t = smooth(clamp(cam / (origin * 1.22), 0, 1));
+    return mix(dock.x, W * (small ? 0.28 : 0.307), t);
+  }
+  function coordFor(mark) {
+    return clamp(pixel(mark.x) - W * (small ? 0.045 : 0.15), 0, limit);
+  }
+  function currentMark() {
+    const x = (cam + carAnchor() - origin) / U;
+    return score.marks.reduce(
+      (a, b) => (b.x <= x + 0.09 ? b : a),
+      score.marks[0],
+    );
+  }
+  // Foreground plates deliberately interrupt the line. Other plates sit behind it.
+  const crossings = new Set([
+    3, 4, 8, 9, 11, 14, 17, 18, 22, 24, 26, 27, 30, 33, 34, 37, 40, 43, 44, 46,
+  ]);
+  const nodes = score.items.map((item) => {
+    const page = byPage(item.page),
+      element = make(
+        item.kind === "photo" ? "figure" : "div",
+        "item " + item.kind + " " + (item.style || ""),
+      );
+    const field = fieldAt(item.x);
+    element.style.color = field.ink;
+    element.style.setProperty("--accent", field.accent);
+    let image = null,
+      data = null;
+    if (item.kind === "date") {
+      element.append(make("i", "", item.title));
+    } else if (item.kind === "photo") {
+      data = page.images[item.index];
+      image = make("img");
+      image.alt = data.alt || page.title;
+      image.decoding = "async";
+      element.append(image);
+      if (item.caption) element.append(make("figcaption", "", item.caption));
+    } else {
+      if (item.label) element.append(make("small", "", item.label));
+      if (item.title) {
+        const heading = make("h2", "", item.title);
+        if (!["voice", "stat"].includes(item.style)) {
+          heading.setAttribute("aria-label", item.title);
+          heading.replaceChildren();
+          for (const word of item.title.split(" ")) {
+            const clip = make("span", "word-mask");
+            clip.setAttribute("aria-hidden", "true");
+            clip.append(make("span", "word-ink", word));
+            heading.append(clip, " ");
+          }
+        }
+        element.append(heading);
+      }
+      if (item.text) element.append(make("p", "body", item.text));
+    }
+    if (image) {
+      element.addEventListener("click", (e) => {
+        if (performance.now() - lastGesture > 400 && cam > W * 0.5) {
+          e.stopPropagation();
+          stop();
+          showDetail(item.page, item.index);
+        }
+      });
+    }
+    const crosses = image && crossings.has(item.page) && item.index === 0;
+    (crosses ? foreground : world).append(element);
+    const reveals = [...element.querySelectorAll(".word-ink")];
+    return {
+      item,
+      element,
+      image,
+      data,
+      crosses,
+      reveals,
+      heading: element.querySelector("h2"),
+      lastTitlePhase: null,
+      left: 0,
+      width: 0,
+    };
+  });
+  const bands = score.fields.map((field) => {
+    const el = make("div", "field");
+    el.style.backgroundColor = field.paper;
+    if (field === score.fields[0]) el.classList.add("garage-floor");
+    world.prepend(el);
+    return el;
+  });
+  const impressions = score.impressions.map(({ x, src, composition }) => {
+    const el = make("img", "impression " + composition);
+    el.alt = "";
+    el.decoding = "async";
+    world.insertBefore(el, world.querySelector(".item"));
+    return { el, x, src };
+  });
+  function arrange() {
+    W = view.clientWidth;
+    H = view.clientHeight;
+    if (!W || !H) return;
+    small = W < 650;
+    U = small ? W * 1.19 : Math.min(W * 0.77, H * 1.32);
+    origin = W * (small ? 1.06 : 1.035);
+    dock = window.SeasonCover.getDock(W, H);
+    mergeX = pixel(score.bends[0].x);
+    limit = Math.max(1, pixel(score.end) - W * 0.5);
+    factor = small ? 1.28 : 1.62;
+    $("#runway").style.height = Math.ceil(limit / factor) + H + "px";
+    const dpr = Math.min(devicePixelRatio || 1, 2);
+    $("#ink").width = Math.round(W * dpr);
+    $("#ink").height = Math.round(H * dpr);
+    track.setTransform(dpr, 0, 0, dpr, 0, 0);
+    bands.forEach((el, i) => {
+      const left = i === 0 ? -W : pixel(score.fields[i].x);
+      const right =
+        i === bands.length - 1 ? limit + W * 2 : pixel(score.fields[i + 1].x);
+      el.style.left = left + "px";
+      el.style.width = Math.ceil(right - left + 1) + "px";
+    });
+    impressions.forEach(({ el, x }) => {
+      el.style.left = pixel(x) + "px";
+    });
+    nodes.forEach((node) => {
+      const { item, element, data } = node;
+      if (item.kind === "date") {
+        element.style.left = pixel(item.x) + "px";
+        return;
+      }
+      let width = item.size * U;
+      if (data) {
+        const next = nodes.find(
+          (n) => n.item.x > item.x && n.item.lane === item.lane,
+        );
+        const available = next ? (next.item.x - item.x - 0.038) * U : W;
+        width = Math.min(
+          width * (node.crosses ? 1.3 : 1.13),
+          available,
+          W * (small ? 0.95 : 1.04),
+        );
+      }
+      const closingCopy = small && item.style === "end";
+      // Keep the last paragraph readable beside the collection link at the parking point.
+      const left = closingCopy
+          ? Math.max(pixel(item.x), limit + W * 0.05)
+          : pixel(item.x),
+        upper = item.lane === "upper";
+      if (small && item.kind === "words") {
+        const next = nodes.find(
+          (n) => n.item.x > item.x && n.item.lane === item.lane,
+        );
+        width = Math.min(
+          Math.max(width, Math.min(U * 0.81, item.size * U * 1.14)),
+          next ? (next.item.x - item.x - 0.028) * U : W,
+        );
+      }
+      if (closingCopy) width = Math.min(width, W * 0.9);
+      const samples = [0, 0.25, 0.5, 0.75, 1].map((pos) =>
+        roadY(left + width * pos),
+      );
+      const midY = node.crosses
+        ? samples[2]
+        : upper
+          ? Math.min(...samples)
+          : Math.max(...samples);
+      const gap =
+        H * (node.crosses ? -0.05 : data ? 0.025 : small ? 0.06 : 0.068);
+      const room = upper
+        ? midY - gap - Math.max(H * 0.098, 65)
+        : H * 0.945 - midY - gap;
+      if (data) {
+        const [x0, y0, x1, y1] = data.box,
+          aspect = (x1 - x0) / (y1 - y0);
+        const h = Math.min(
+          width / aspect,
+          H * item.height * (node.crosses ? 1.48 : 1.21),
+          room - (item.caption ? 18 : 0),
+        );
+        width = h * aspect;
+        element.style.height = h + "px";
+      }
+      node.left = left;
+      node.width = width;
+      element.style.width = width + "px";
+      element.style.left = left + "px";
+      element.style.top = "";
+      element.style.bottom = "";
+      if (item.style === "stat" && item.page === 34) {
+        const teamPhoto = nodes.find(
+          (n) => n.item.page === 34 && n.item.kind === "photo",
+        );
+        if (small) {
+          // Keep the champion's age with the photograph on a portrait screen.
+          element.style.left = teamPhoto.left + "px";
+          node.left = teamPhoto.left;
+          element.style.width = W * 0.9 + "px";
+          element.style.bottom =
+            parseFloat(teamPhoto.element.style.bottom) +
+            parseFloat(teamPhoto.element.style.height) +
+            H * 0.04 +
+            "px";
+        } else {
+          element.style.top =
+            Math.max(
+              midY + gap,
+              H - parseFloat(teamPhoto.element.style.bottom) + 20,
+            ) + "px";
+        }
+      } else if (upper)
+        element.style.bottom = H - midY + gap + (item.caption ? 12 : 0) + "px";
+      else element.style.top = midY + gap + "px";
+    });
+  }
+  function requestImage(src) {
+    const img = new Image();
+    img.decoding = "async";
+    img.src = src;
+    img.onload = () => {
+      lastPose = "";
+      requestPaint();
+    };
+    return img;
+  }
+  function selectCar(id) {
+    if (!carNames.includes(id)) return;
+    selected = id;
+    lastPose = "";
+    assets = requestImage("assets/cars/" + id + "-running.webp");
+    document
+      .querySelectorAll("[data-car]")
+      .forEach((b) =>
+        b.setAttribute("aria-pressed", String(b.dataset.car === id)),
+      );
+    writeSoon();
+    requestPaint();
+  }
+  const loaded = (i) => i && i.complete && i.naturalWidth;
+  function drawVehicle(anchor) {
+    const coverPose = window.SeasonCover.getPose();
+    if (!coverPose) return;
+    const departure = smooth(clamp(cam / (origin * 0.86), 0, 1));
+    const worldX = cam + anchor;
+    const x = cam === 0 ? coverPose.x : anchor;
+    const y = cam === 0 ? coverPose.y : racingY(worldX);
+    const size = mix(
+      coverPose.size,
+      Math.min(W * (small ? 0.19 : 0.102), H * 0.31),
+      departure,
+    );
+    const angle =
+      cam === 0
+        ? coverPose.angle
+        : Math.atan2(racingY(worldX + 2) - racingY(worldX - 2), 4);
+    machine.style.visibility =
+      coverPose.alpha || departure ? "visible" : "hidden";
+    machine.style.opacity = String(mix(coverPose.alpha, 1, departure));
+    machine.style.width = size + "px";
+    machine.style.transform =
+      "translate(" +
+      x +
+      "px," +
+      y +
+      "px) translate(-50%,-50%) rotate(" +
+      angle +
+      "rad)";
+    if (lastPose === selected || !loaded(assets)) return;
+    carContext.clearRect(0, 0, 800, 470);
+    carContext.drawImage(assets, 0, 0, 800, 470);
+    lastPose = selected;
+  }
+  function paintTrack(anchor) {
+    track.clearRect(0, 0, W, H);
+    const begin = cam,
+      end = cam + W,
+      carX = cam + anchor;
+    function stroke(a, b, field, past) {
+      if (b <= a) return;
+      track.beginPath();
+      track.moveTo(a - cam, racingY(a));
+      for (let x = a + 5; x < b; x += 5) track.lineTo(x - cam, racingY(x));
+      track.lineTo(b - cam, racingY(b));
+      track.strokeStyle = past ? field.accent : field.ink;
+      track.globalAlpha =
+        (past ? 0.84 : 0.42) * smooth(clamp(cam / (W * 0.07), 0, 1));
+      track.lineWidth = past ? 1.35 : 1;
+      track.setLineDash(past ? [] : [2, 5]);
+      track.lineDashOffset = -(a % 7);
+      track.stroke();
+    }
+    score.fields.forEach((f, i) => {
+      const a = Math.max(begin, dock.x, i ? pixel(f.x) : -W),
+        b = Math.min(
+          end,
+          i + 1 < score.fields.length ? pixel(score.fields[i + 1].x) : end,
+        );
+      stroke(a, Math.min(carX, b), f, true);
+      stroke(Math.max(a, carX), b, f, false);
+    });
+    track.setLineDash([]);
+    for (const kerb of score.kerbs) {
+      const apex = pixel(kerb.x);
+      if (apex < begin - U * 0.19 || apex > end + U * 0.19) continue;
+      const field = fieldAt(kerb.x);
+      const exit = kerb.style === "exit",
+        clip = kerb.style === "clip";
+      const blocks = clip ? 5 : exit ? 7 : 9;
+      const step = U * (clip ? 0.022 : exit ? 0.032 : 0.026);
+      const edge = small ? 7 : 10;
+      for (let j = 0; j < blocks; j++) {
+        const pos = j / (blocks - 1);
+        const x = apex + (j - (blocks - 1) / 2) * step;
+        const width = step * (exit ? 0.84 : clip ? 0.64 : 0.7);
+        const endX = x + width;
+        const slope = (roadY(endX) - roadY(x)) / width;
+        const scale = kerb.side / Math.hypot(1, slope);
+        const offset =
+          edge *
+          (exit ? 1.08 - 0.4 * pos : 0.79 + 0.21 * Math.sin(Math.PI * pos));
+        // Offset along the local normal; each painted block banks with the line.
+        const dx = -slope * scale * offset,
+          dy = scale * offset;
+        track.beginPath();
+        track.moveTo(x - cam + dx, roadY(x) + dy);
+        track.lineTo(endX - cam + dx, roadY(endX) + dy);
+        track.lineWidth = (small ? 2.4 : 3.4) * (exit ? 1.17 - 0.54 * pos : 1);
+        track.globalAlpha = j % 2 ? 0.69 : 0.38;
+        track.strokeStyle = j % 2 ? field.accent : field.ink;
+        track.stroke();
+      }
+    }
+    track.globalAlpha = 1;
+    track.setLineDash([]);
+  }
+  function paint(time) {
+    raf = 0;
+    if (mode !== "route") return;
+    if (goingTo !== null) {
+      const dt = clamp(time - lastFrame, 0, 40);
+      travelPosition =
+        launchTime === null
+          ? mix(travelPosition, goingTo, 1 - Math.exp(-dt / travelEase))
+          : goingTo * smooth(clamp((time - launchTime) / 940, 0, 1));
+      const next = travelPosition;
+      if (Math.abs(goingTo - next) < 1.2) {
+        scrollTo(0, goingTo);
+        goingTo = null;
+        launchTime = null;
+      } else scrollTo(0, next);
+    }
+    lastFrame = time;
+    cam = clamp(window.scrollY * factor, 0, limit);
+    if (openingVisit && cam > 1) leaveOpening();
+    updateShortcut();
+    const anchor = carAnchor();
+    world.style.transform = "translate3d(" + -cam + "px,0,0)";
+    foreground.style.transform = world.style.transform;
+    pit.style.transform = "translate3d(" + -cam + "px,0,0)";
+    window.SeasonCover.setVisible(cam < W && library.hidden);
+    view.classList.toggle("on-cover", cam < W * 0.61);
+    pit.inert = cam > W * 0.47;
+    pit.style.visibility = cam > W + 8 ? "hidden" : "visible";
+    const visibleLeft = cam - W * 0.85,
+      visibleRight = cam + W * 1.9;
+    for (const { el, x, src } of impressions) {
+      const distance = Math.abs(pixel(x) - cam);
+      if (distance < W * 1.8 && !el.hasAttribute("src")) el.src = src;
+      else if (distance > W * 4 && el.hasAttribute("src"))
+        el.removeAttribute("src");
+    }
+    nodes.forEach((n) => {
+      if (n.left + n.width > visibleLeft && n.left < visibleRight) {
+        const reveal = motion.matches
+          ? 1
+          : clamp((cam + 0.99 * W - n.left) / (0.61 * W), 0, 1);
+        if (n.heading) {
+          // At rest, a word sits at its printed position. Reversing the camera
+          // retraces exactly the same entrance, including the order of its masks.
+          const phase = motion.matches
+            ? 1
+            : clamp((cam + W * 0.99 - n.left) / (W * 0.74), 0, 1);
+          if (phase !== n.lastTitlePhase) {
+            const chapter = n.item.style === "act";
+            const remaining = 1 - smooth(phase);
+            n.heading.style.transform = remaining
+              ? "translateX(" +
+                ((chapter ? 0.42 : 0.24) * remaining).toFixed(3) +
+                "em)"
+              : "";
+            n.reveals.forEach((word, i) => {
+              const delay =
+                ((chapter ? 0.38 : 0.3) * i) /
+                Math.max(1, n.reveals.length - 1);
+              const rest =
+                1 - smooth(clamp((phase - delay) / (1 - delay), 0, 1));
+              const dx = chapter ? (i % 2 ? 0.65 : -0.46) * rest : -0.35 * rest;
+              const dy =
+                (n.item.lane === "lower" && !chapter ? -0.75 : 1.04) * rest;
+              word.style.transform = rest
+                ? "translate(" + dx.toFixed(3) + "em," + dy.toFixed(3) + "em)"
+                : "";
+            });
+            if (!n.reveals.length) {
+              n.heading.style.opacity = String(0.62 + 0.38 * smooth(phase));
+              n.heading.style.clipPath = remaining
+                ? "inset(0 " + (remaining * 34).toFixed(2) + "% 0 0)"
+                : "";
+            }
+            if (chapter)
+              n.element.style.setProperty("--rule", String(smooth(phase)));
+            n.lastTitlePhase = phase;
+          }
+        }
+        if (n.image) {
+          const shift = (1 - smooth(reveal)) * (small ? 7 : 12);
+          n.element.style.translate =
+            "0 " + (n.item.lane === "upper" ? -shift : shift) + "px";
+        }
+      }
+      if (!n.image) return;
+      if (n.left + n.width > visibleLeft && n.left < visibleRight) {
+        if (!n.image.hasAttribute("src")) {
+          n.image.src = n.data.src;
+          n.image.decode().catch(() => {});
+        }
+      } else if (
+        n.image.hasAttribute("src") &&
+        (n.left + n.width < cam - W * 3 || n.left > cam + W * 4)
+      ) {
+        n.image.removeAttribute("src");
+      }
+    });
+    paintTrack(anchor);
+    drawVehicle(anchor);
+    current = currentMark();
+    const where = cam < W * 0.54 ? "Personal edition" : current.name;
+    if (where !== lastActive) {
+      $("#location").textContent = where;
+      $("#status").textContent = where;
+      const p = byPage(current.page);
+      $("#accessible-passage").textContent = "Read " + p.title;
+      lastActive = where;
+    }
+    // A deep link or End key can visit the finish without completing the first drive.
+    recordTravel(cam);
+    pendingLanding = false;
+    ending.hidden = cam < limit - 14;
+    ending.style.color = score.fields.at(-1).ink;
+    if (!ending.hidden) {
+      ending.style.top = roadY(cam + W * 0.72) + "px";
+      ending.style.backgroundColor = score.fields.at(-1).paper;
+    }
+    const finishLabel =
+      finished || frontier > 0.995
+        ? "Open your collection"
+        : "Continue your first drive";
+    if (ending.firstChild.textContent.trim() !== finishLabel)
+      ending.firstChild.textContent = finishLabel + " ";
+    lastPosition = cam / limit;
+    writeSoon();
+    if (goingTo !== null) requestPaint();
+  }
+  function requestPaint() {
+    if (!raf && mode === "route") raf = requestAnimationFrame(paint);
+  }
+  function moveTo(camera, animated = true) {
+    const y = clamp(camera, 0, limit) / factor;
+    launchTime =
+      animated &&
+      !motion.matches &&
+      scrollY === 0 &&
+      camera > 0 &&
+      camera <= origin
+        ? performance.now()
+        : null;
+    if (animated && !motion.matches) {
+      travelPosition = scrollY;
+      travelEase = Math.abs(y - scrollY) * factor > W * 0.7 ? 220 : 108;
+      goingTo = y;
+      lastFrame = performance.now();
+    } else {
+      goingTo = null;
+      lastPosition = clamp(camera / limit, 0, 1);
+      window.scrollTo(0, y);
+    }
+    requestPaint();
+  }
+  function stop() {
+    launchTime = null;
+    goingTo = null;
+  }
+  function moveBy(direction) {
+    const from =
+      goingTo === null || launchTime !== null ? window.scrollY : goingTo;
+    moveTo(from * factor + direction * W * (small ? 0.72 : 0.65));
+  }
+  function pause() {
+    if (mode !== "route" || rest.open || detail.open) return;
+    stop();
+    paused = true;
+    save();
+    const p = byPage(currentMark().page);
+    $("#rest-title").textContent = cam < W * 0.54 ? "The cover" : p.title;
+    $("#rest-kicker").textContent =
+      cam < W * 0.54
+        ? "Roger Gong  /  Personal edition"
+        : currentMark().name +
+          "  /  " +
+          (score.marks.indexOf(currentMark()) + 1) +
+          " of " +
+          score.marks.length;
+    $("#rest-body").textContent =
+      cam < W * 0.54
+        ? "Follow the season from winter testing."
+        : p.body[0] || p.kicker;
+    document.querySelector('[data-command="collection"]').hidden = !finished;
+    rest.showModal();
+  }
+  function passage(direction) {
+    const now = (cam + W * 0.15 - origin) / U;
+    const mark =
+      direction === 1
+        ? score.marks.find((m) => m.x > now + 0.11)
+        : [...score.marks].reverse().find((m) => m.x < now - 0.11);
+    rest.close();
+    moveTo(mark ? coordFor(mark) : direction === 1 ? limit : 0);
+  }
+  function showDetail(n, photoIndex = null) {
+    const p = byPage(n);
+    $("#detail-title").textContent = p.title;
+    $("#detail-label").textContent = p.kicker || p.chapter;
+    const body = $("#detail-body");
+    body.replaceChildren();
+    if (photoIndex !== null && p.images[photoIndex]) {
+      const record = p.images[photoIndex],
+        photo = make("img");
+      photo.alt = record.alt || p.title;
+      photo.src = record.src;
+      body.append(photo);
+    }
+    for (const quote of p.quotes || [])
+      body.append(make("blockquote", "", quote));
+    if (p.attribution && p.quotes?.length)
+      body.append(make("small", "", p.attribution));
+    for (const text of p.body) body.append(make("p", "", text));
+    if (p.podium)
+      body.append(make("p", "", "Podium  ·  " + p.podium.join("  /  ")));
+    const a = make("a", "", "Read original page " + n + " ↗");
+    a.href = "spreads.html#p" + n;
+    body.append(a);
+    if (p.kind === "note") {
+      const study = make("a", "", "Open engineering study ↗");
+      study.href =
+        "anatomy.html#" +
+        ({ 5: "power", 6: "aero", 7: "rear", 32: "macarena" }[n] || "power");
+      body.append(document.createElement("br"), study);
+    }
+    if (p.urls?.length) {
+      const refs = make("details"),
+        summary = make("summary", "", "Sources");
+      refs.append(summary);
+      for (const [label, url] of p.urls) {
+        const a = make("a", "", label);
+        a.href = url;
+        refs.append(a, document.createElement("br"));
+      }
+      body.append(refs);
+    }
+    if (rest.open) rest.close();
+    detail.showModal();
+  }
+  function hashSet(hash) {
+    if (location.hash !== hash) history.pushState(null, "", hash);
+    activeHash = location.hash;
+  }
+  function showRoute(position) {
+    lastPosition = clamp(position, 0, 1);
+    mode = "route";
+    $("#accessible-passage").hidden = false;
+    library.hidden = true;
+    $("#runway").hidden = false;
+    arrange();
+    moveTo(position * limit, false);
+    view.focus({ preventScroll: true });
+  }
+  const sections = {
+    collection: "Story",
+    "collection/races": "Grands Prix",
+    "collection/reference": "Reference",
+  };
+  const acts = [8, 17, 24, 33].map((n, i) => {
+    const page = byPage(n);
+    const races = pages.filter(p => p.kind === "race" && p.chapter === page.chapter);
+    return { page, races, numeral: ["I", "II", "III", "IV"][i] };
+  });
+  const pad = n => String(n).padStart(2, "0");
+
+  function leaveOpening() {
+    openingVisit = false;
+    hashSet("#read");
+    paused = false;
+  }
+  function updateShortcut() {
+    const shortcut = $("#shortcut");
+    shortcut.hidden = !(finished || (openingVisit && saved.position > 0));
+    const title = finished ? "Collection" : "Continue reading";
+    if (shortcut.textContent !== title) shortcut.textContent = title;
+  }
+  function returnToCollection() {
+    if (history.state?.fromCollection) history.back();
+    else openCollection();
+  }
+  function openCollection(write = true) {
+    if (!finished) return;
+    stop();
+    if (write) save();
+    mode = "collection";
+    openingVisit = false;
+    window.SeasonCover.setVisible(false);
+    $("#accessible-passage").hidden = true;
+    $("#runway").hidden = true;
+    library.hidden = false;
+    if (write) hashSet("#collection");
+    const route = location.hash.slice(1);
+    document.querySelectorAll("#shelves a").forEach(a => {
+      if (a.hash === location.hash) a.setAttribute("aria-current", "page");
+      else a.removeAttribute("aria-current");
+    });
+    const shelf = $("#shelf");
+    shelf.replaceChildren();
+    if (route === "collection/races") raceIndex(shelf);
+    else if (route === "collection/reference") referenceIndex(shelf);
+    else storyIndex(shelf);
+    const entry = history.state || {};
+    const focus = [...library.querySelectorAll("a")].find(a =>
+      a.getAttribute("href") === entry.focusLink);
+    if (focus?.closest("details")) focus.closest("details").open = true;
+    (focus || $("#lib-title")).focus({ preventScroll: true });
+    window.scrollTo(0, entry.shelfY || 0);
+  }
+  library.addEventListener("click", e => {
+    const a = e.target.closest("a");
+    if (!a || e.defaultPrevented || e.button !== 0 || e.ctrlKey || e.metaKey ||
+        e.shiftKey || e.altKey) return;
+    const href = a.getAttribute("href");
+    history.replaceState({ ...history.state, shelfY: scrollY, focusLink: href }, "");
+    if (!href.startsWith("#") || href === location.hash) return;
+    e.preventDefault();
+    const fromCollection = location.hash;
+    const destination = a.closest("#shelves") ? { focusLink: href } :
+      /^#p\d+$/.test(href) ? { fromCollection } : null;
+    history.pushState(destination, "", href);
+    readLocation(false);
+  });
+
+  function indexLink(title, href, label) {
+    const link = make("a", "index-row");
+    link.href = href;
+    link.append(make("span", "folio", label), make("span", "index-name", title));
+    const arrow = make("span", "index-arrow", "↗");
+    arrow.setAttribute("aria-hidden", "true");
+    link.append(arrow);
+    return link;
+  }
+  function leadPlate(n, label, href, title = byPage(n).title) {
+    const page = byPage(n), link = make("a", "lead-plate");
+    link.href = href;
+    const photo = make("img");
+    photo.alt = page.images[0].alt || "";
+    photo.src = page.images[0].src;
+    const caption = make("div", "plate-caption");
+    caption.append(make("span", "folio", label), make("h2", "", title));
+    link.append(photo, caption);
+    return link;
+  }
+  function storyIndex(shelf) {
+    shelf.className = "editorial-pair";
+    shelf.append(leadPlate(49, "Epilogue  /  Abu Dhabi", "#p49"));
+    const list = make("div", "story-acts");
+    list.append(indexLink(byPage(3).title, "#p3", "Prologue"));
+    for (const { page, numeral } of acts)
+      list.append(indexLink(page.title, "#p" + page.n, "Act " + numeral));
+    shelf.append(list);
+  }
+  function raceIndex(shelf) {
+    shelf.className = "race-index";
+    for (const { page, races, numeral } of acts) {
+      const section = make("section", "race-act"), head = make("header");
+      head.append(make("span", "folio", "Act " + numeral), make("h2", "", page.title));
+      const list = make("div", "race-rows");
+      for (const race of races)
+        list.append(indexLink(race.race, "#p" + race.n, pad(race.round)));
+      section.append(head, list);
+      shelf.append(section);
+    }
+  }
+  function referenceIndex(shelf) {
+    shelf.className = "reference-index";
+    const source = name => name + "?from=collection";
+    shelf.append(leadPlate(3, "Original edition  /  58 pages",
+      source("spreads.html") + "#p1", byPage(1).title));
+    const modules = make("div", "reference-rows");
+    for (const [title, file, label] of [
+      ["Engineering notebook", "anatomy.html", "Studies"],
+      ["Team radio", "radio.html", "Voices"],
+      ["Photographic album", "album.html", "Images"],
+      ["Results & standings", "archive.html", "Records"],
+    ]) modules.append(indexLink(title, source(file), label));
+    const details = make("details", "page-index");
+    details.append(make("summary", "", "Original page index"));
+    const list = make("ol");
+    for (const p of pages) {
+      const item = make("li");
+      item.append(indexLink(p.title, source("spreads.html") + "#p" + p.n, pad(p.n)));
+      list.append(item);
+    }
+    details.append(list);
+    modules.append(details);
+    shelf.append(modules);
+  }
+
+  const legacy = {
+    "silver-double": 36,
+    "vegas-reaction": 38,
+    "after-the-flag": 39,
+    "red-on-red": 40,
+    "qatar-radio": 42,
+    "the-comeback": 43,
+    finish: 45,
+    "final-radio": 46,
+    "finish-line": 47,
+    margins: 48,
+    "next-lights": 49,
+    winter: 3,
+    "bahrain-tests": 4,
+    promise: 8,
+    "melbourne-radio": 10,
+    april: 13,
+    cracks: 17,
+    "scarlet-moments": 21,
+    comeback: 24,
+    "last-word": 33,
+    finale: 44,
+  };
+  function readLocation(initial) {
+    if (rest.open) rest.close();
+    if (detail.open) detail.close();
+    activeHash = location.hash;
+    const h = activeHash.slice(1);
+    stop();
+    if (h === "start" || h === "garage") {
+      openingVisit = true;
+      paused = false;
+      showRoute(0);
+      window.SeasonCover.setVisible(true);
+      window.SeasonCover.start(true);
+      return;
+    }
+    openingVisit = false;
+    if (Object.hasOwn(sections, h) || (!h && finished && initial)) {
+      if (finished) {
+        if (!h) history.replaceState(history.state, "", "#collection");
+        openCollection(false);
+      } else {
+        // A shared index never grants completion or discards a partial drive.
+        history.replaceState(null, "", saved.position > 0 ? "#read" : "#start");
+        readLocation(true);
+      }
+      return;
+    }
+    const round = /^round-(\d+)$/.exec(h),
+      number = /^p(\d{1,2})$/.exec(h);
+    const n = number
+      ? +number[1]
+      : round
+        ? pages.find((p) => p.round === +round[1])?.n
+        : legacy[h];
+    const reloaded =
+      initial &&
+      performance.getEntriesByType("navigation")[0]?.type === "reload" &&
+      (saved.at || "") === location.hash;
+    const restored = reloaded ? saved.position :
+      history.state?.lineHash === activeHash ? history.state.linePosition : undefined;
+    const pos = Number.isFinite(restored)
+      ? restored
+      : (initial && !h) || h === "read"
+        ? Number(saved.position) || 0
+        : 0;
+    paused = !!saved.paused && (reloaded || !h || h === "read");
+    showRoute(pos);
+    if (reloaded && Number.isFinite(restored)) {
+      if (paused) pause();
+      return;
+    }
+    if (!initial && Number.isFinite(restored)) return;
+    if (n && byPage(n)) {
+      const mark = score.marks.find((m) => m.page === n);
+      if (mark) {
+        pendingLanding = true;
+        moveTo(coordFor(mark), false);
+      } else showDetail(n);
+    } else if (!h && initial && paused) pause();
+  }
+  rest.addEventListener("close", () => {
+    paused = false;
+    writeSoon();
+  });
+  document.addEventListener("click", (e) => {
+    const b = e.target.closest("button");
+    if (!b) return;
+    if (b.dataset.car) {
+      selectCar(b.dataset.car);
+      return;
+    }
+    const action = b.dataset.command;
+    if (b.id === "pause") pause();
+    if (b.id === "accessible-passage") showDetail(currentMark().page);
+    if (b.id === "depart") {
+      if (openingVisit) leaveOpening();
+      moveTo(coordFor(score.marks[0]));
+    }
+    if (b.id === "shortcut") {
+      if (finished) returnToCollection();
+      else {
+        const bookmark = saved.position;
+        leaveOpening();
+        moveTo(bookmark * limit, false);
+      }
+    }
+    if (b.id === "ending" && cam >= limit - 14) {
+      if (finished || frontier > 0.995) {
+        finished = true;
+        openCollection();
+      } else moveTo(Math.max(0, frontier * limit - W * 0.1), false);
+    }
+    if (action === "continue") rest.close();
+    if (action === "spread") showDetail(currentMark().page);
+    if (action === "forward" || action === "back")
+      passage(action === "forward" ? 1 : -1);
+    if (action === "garage") {
+      rest.close();
+      save();
+      hashSet("#start");
+      readLocation(false);
+    }
+    if (action === "collection") {
+      rest.close();
+      returnToCollection();
+    }
+  });
+  addEventListener("keydown", (e) => {
+    if (
+      mode !== "route" ||
+      rest.open ||
+      detail.open ||
+      e.ctrlKey ||
+      e.metaKey ||
+      e.altKey
+    )
+      return;
+    if (e.key === "Escape") {
+      e.preventDefault();
+      pause();
+      return;
+    }
+    if (e.target.closest("button,a,summary") && [" ", "Enter"].includes(e.key))
+      return;
+    const dirs = {
+      ArrowRight: 1,
+      ArrowDown: 1,
+      ArrowLeft: -1,
+      ArrowUp: -1,
+      PageDown: 1,
+      PageUp: -1,
+      " ": e.shiftKey ? -1 : 1,
+    };
+    if (e.key in dirs) {
+      e.preventDefault();
+      moveBy(dirs[e.key]);
+    }
+    if (e.key === "Home" || e.key === "End") {
+      e.preventDefault();
+      moveTo(e.key === "Home" ? 0 : limit, false);
+    }
+    if (e.key === "Enter" && !ending.hidden) {
+      ending.click();
+    }
+  });
+  view.addEventListener(
+    "wheel",
+    (e) => {
+      if (
+        !e.cancelable ||
+        e.ctrlKey ||
+        e.metaKey ||
+        rest.open ||
+        detail.open ||
+        window.visualViewport?.scale > 1.01
+      )
+        return;
+      const horizontal = Math.abs(e.deltaX) > Math.abs(e.deltaY);
+      const units = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? H : 1;
+      const delta = units * (horizontal ? e.deltaX / factor : e.deltaY);
+      if (!delta) return;
+      if (launchTime !== null) stop();
+      e.preventDefault();
+      if (motion.matches) {
+        stop();
+        scrollBy(0, delta);
+        return;
+      }
+      // Reverse at the current camera position, discarding any untravelled distance.
+      const pending = goingTo === null ? 0 : goingTo - scrollY;
+      if (!pending || Math.sign(pending) !== Math.sign(delta))
+        travelPosition = scrollY;
+      const lead = Math.sign(pending) === Math.sign(delta) ? pending : 0;
+      const maxLead = Math.max(W * 0.82, Math.abs(delta));
+      travelEase = 95;
+      goingTo = clamp(
+        scrollY + clamp(lead + delta, -maxLead, maxLead),
+        0,
+        limit / factor,
+      );
+      lastFrame = raf ? lastFrame : performance.now();
+      requestPaint();
+    },
+    { passive: false },
+  );
+  let touch = null;
+  view.addEventListener(
+    "touchstart",
+    (e) => {
+      stop();
+      touch =
+        e.touches.length === 1
+          ? {
+              x: e.touches[0].clientX,
+              y: e.touches[0].clientY,
+              pos: scrollY,
+              axis: "",
+              last: performance.now(),
+              previous: 0,
+              speed: 0,
+            }
+          : null;
+    },
+    { passive: true },
+  );
+  view.addEventListener(
+    "touchmove",
+    (e) => {
+      if (e.touches.length !== 1) {
+        touch = null;
+        return;
+      }
+      if (!touch || window.visualViewport?.scale > 1.01) return;
+      const dx = touch.x - e.touches[0].clientX,
+        dy = touch.y - e.touches[0].clientY;
+      if (!touch.axis && Math.max(Math.abs(dx), Math.abs(dy)) > 7)
+        touch.axis = Math.abs(dx) > Math.abs(dy) * 1.2 ? "x" : "y";
+      if (touch.axis) lastGesture = performance.now();
+      if (touch.axis === "x") {
+        const now = performance.now();
+        touch.speed = mix(
+          touch.speed,
+          (dx - touch.previous) / Math.max(8, now - touch.last),
+          0.55,
+        );
+        touch.previous = dx;
+        touch.last = now;
+        if (e.cancelable) e.preventDefault();
+        scrollTo(0, touch.pos + dx / factor);
+        requestPaint();
+      }
+    },
+    { passive: false },
+  );
+  view.addEventListener(
+    "touchend",
+    () => {
+      if (
+        touch?.axis === "x" &&
+        !motion.matches &&
+        performance.now() - touch.last < 80
+      ) {
+        moveTo(
+          scrollY * factor + clamp(touch.speed * 115, -W * 0.47, W * 0.47),
+        );
+      }
+      touch = null;
+    },
+    { passive: true },
+  );
+  function recordTravel(position) {
+    if (!pendingLanding && limit && position <= frontier * limit + W * 1.85)
+      frontier = Math.max(frontier, clamp(position / limit, 0, 1));
+  }
+  addEventListener(
+    "scroll",
+    () => {
+      if (mode !== "route") return;
+      // Native scroll events can interleave with image decode and animation frames.
+      recordTravel(scrollY * factor);
+      requestPaint();
+    },
+    { passive: true },
+  );
+  let lastWidth = 0,
+    lastHeight = 0;
+  const resizeObserver = new ResizeObserver(() => {
+    if (
+      mode !== "route" ||
+      (view.clientWidth === lastWidth && view.clientHeight === lastHeight)
+    )
+      return;
+    lastWidth = view.clientWidth;
+    lastHeight = view.clientHeight;
+    const pos = lastPosition;
+    arrange();
+    moveTo(pos * limit, false);
+  });
+  resizeObserver.observe(view);
+  addEventListener("hashchange", () => readLocation(false));
+  function suspend() {
+    if (mode === "route" && limit)
+      lastPosition = clamp((scrollY * factor) / limit, 0, 1);
+    save();
+  }
+  addEventListener("pagehide", suspend);
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) suspend();
+  });
+  motion.addEventListener("change", () => {
+    stop();
+    selectCar(selected);
+  });
+  addEventListener("season-cover-pose", () => {
+    if (mode === "route" && W && cam < 1) drawVehicle(carAnchor());
+  });
+  if (!["#start", "#garage"].includes(location.hash)) window.SeasonCover.start(false);
+  addEventListener("pageshow", e => {
+    if (e.persisted && ["#start", "#garage"].includes(location.hash)) readLocation(false);
+  });
+  if ("scrollRestoration" in history) history.scrollRestoration = "manual";
+  selectCar(selected);
+  arrange();
+  readLocation(true);
+})();

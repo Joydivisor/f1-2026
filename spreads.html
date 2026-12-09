@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#f4f0e9">
+  <meta name="description" content="Roger Gong’s 2026 Formula 1 season, from the Barcelona shakedown to the final radio call.">
+  <title>The Season I Won’t Forget · Sequence Edition</title>
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="sequence.css">
+  <link rel="preload" href="assets/sequence/03.js" as="script">
+  <link rel="preload" href="assets/album/p03-1.webp" as="image" fetchpriority="high">
+  <script defer src="assets/sequence/book.js"></script>
+  <script defer src="sequence.js"></script>
+</head>
+<body>
+  <main id="book" tabindex="-1" aria-label="The Season I Won’t Forget">
+    <section id="garage" aria-labelledby="garage-title" hidden>
+      <header class="garage-top"><span class="eyeline">2026 Formula One</span><span class="edition">Roger Gong / Sequence Edition</span></header>
+      <div class="garage-title"><p class="eyeline">Barcelona · 26–30 January</p><h1 id="garage-title">Before <span>the lights.</span></h1><p>Eleven teams, new power units, a blank sheet.</p></div>
+      <div class="garage-berth" aria-hidden="true"></div>
+      <div class="garage-foot"><div><p class="paint-label eyeline">Select your livery</p><div class="paints" role="group" aria-label="Car livery"></div></div><button class="word-action" data-action="start">Enter winter <span aria-hidden="true">→</span></button></div>
+    </section>
+    <div id="stage" aria-label="Season recap"></div>
+    <section id="collection" hidden aria-labelledby="collection-title"></section>
+    <section id="rest" hidden aria-labelledby="rest-title">
+      <p id="rest-place" class="eyeline"></p>
+      <h1 id="rest-title">Recap paused.</h1>
+      <button class="word-action" data-action="resume">Continue reading <span aria-hidden="true">→</span></button>
+    </section>
+  </main>
+  <div id="specimen" aria-hidden="true"><img width="1100" height="560" alt=""></div>
+  <button id="pause" class="pause" aria-label="Pause and reading options" aria-haspopup="dialog" title="Pause · Esc" hidden><span aria-hidden="true"></span></button>
+  <p id="cue" class="cue" aria-hidden="true" hidden></p>
+  <p class="sr" role="status" id="status" aria-live="polite" aria-atomic="true"></p>
+  <dialog id="options" aria-labelledby="options-title">
+    <header><p class="eyeline" id="options-place"></p><button class="close" data-action="close" aria-label="Close reading options">×</button></header>
+    <h2 id="options-title"></h2>
+    <button class="word-action" data-action="close">Continue reading <span aria-hidden="true">→</span></button>
+    <div class="options-list">
+      <a id="collection-return" href="index.html#collection/reference" hidden>Return to the collection</a>
+      <button data-action="back">Previous spread</button><button data-action="next">Next spread</button>
+      <button data-action="inspect">Inspect original spread</button><button data-action="hub" hidden>Return to collection</button>
+      <button data-action="paint">Change livery</button><a id="study-link" hidden>Open engineering study</a><button data-action="leave">Save &amp; leave</button>
+      <details id="transcript"><summary>Read original text</summary><div></div></details><details id="source-list"><summary>Sources on this spread</summary><nav aria-label="Spread sources"></nav></details>
+    </div>
+  </dialog>
+  <dialog id="inspect" aria-label="Original spread">
+    <div class="inspect-head"><span id="inspect-label"></span><button data-action="magnify">Enlarge</button><button class="close" data-action="close-inspect" aria-label="Close original spread">×</button></div>
+    <div id="inspection" tabindex="0"></div>
+  </dialog>
+  <noscript><section class="fallback"><h1>The Season I Won’t Forget</h1><p>Roger Gong · 2026 Formula 1 Season Memory Book</p><a href="season.html#winter">Read the season</a></section></noscript>
+</body>
+</html>

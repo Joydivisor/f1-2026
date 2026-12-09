@@ -1,0 +1,319 @@
+/* The first plate: original photograph, original outlines, live text from page one. */
+#pit {
+  --deck: 1;
+  --controls: 1;
+  background: #0c0d10;
+  color: #fdfbf7;
+  z-index: 1;
+  isolation: isolate;
+  overflow: hidden;
+}
+#machine {
+  z-index: 2;
+}
+#foreground {
+  z-index: 3;
+}
+#ending {
+  z-index: 4;
+}
+#view.on-cover .mast-brand,
+#view.on-cover #location {
+  visibility: hidden;
+}
+.on-cover .mast {
+  mix-blend-mode: normal;
+  color: #fdfbf7;
+}
+.grid-arrival #pit {
+  --deck: 0;
+  --controls: 0;
+}
+.grid-arrival #machine,
+.grid-arrival .mast {
+  visibility: hidden;
+}
+.grid-arrival .title-row i {
+  opacity: 0;
+}
+.grid-arrival #view {
+  background: #0c0d10;
+}
+#pit .cover-portrait {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.stipple-fallback .cover-portrait {
+  background: url(assets/cover/stipple.webp) 48% 47% / cover no-repeat;
+}
+#portrait-grain {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+#pit .pit-title {
+  top: 5.1%;
+  left: 5.1%;
+  z-index: auto;
+  width: min(51vw, 71svh);
+  pointer-events: none;
+}
+.edition-mark {
+  display: flex;
+  align-items: center;
+  gap: 0.68em;
+  font:
+    800 clamp(12px, min(1.2vw, 2vh), 22px)/1 "Memory Book Display",
+    sans-serif;
+  text-transform: uppercase;
+  letter-spacing: normal;
+  opacity: var(--deck);
+}
+.edition-mark::before {
+  content: "";
+  height: 1.42em;
+  width: 4px;
+  background: #e10600;
+}
+#pit #title {
+  margin: clamp(14px, 3.2svh, 40px) 0 0;
+  line-height: 0;
+  letter-spacing: normal;
+}
+.title-row {
+  display: block;
+  position: relative;
+  width: 100%;
+  aspect-ratio: 269 / 54;
+  overflow: hidden;
+}
+.title-row i {
+  display: block;
+  position: absolute;
+  inset: 0;
+  background: transparent url(assets/cover/lettering.svg) no-repeat left top /
+    100% 400%;
+}
+.title-row:nth-child(2) i {
+  background-position: left 33.3333%;
+}
+.title-row:nth-child(3) i {
+  background-position: left 66.6667%;
+}
+.title-row:nth-child(4) i {
+  background-position: left 100%;
+}
+.cover-deck {
+  margin-top: clamp(11px, 2.8svh, 30px);
+  max-width: 36ch;
+  font:
+    normal clamp(15px, min(1.55vw, 2.8vh), 26px)/1.33 NotoDisplay,
+    Georgia,
+    serif;
+  opacity: var(--deck);
+}
+.cover-deck::before {
+  content: "";
+  display: block;
+  height: 2px;
+  width: min(100%, 22ch);
+  margin-bottom: 0.75em;
+  background: #dc221d;
+  transform: scaleX(var(--deck));
+  transform-origin: left;
+}
+.cover-byline {
+  margin-top: clamp(9px, 1.6svh, 22px);
+  font:
+    600 clamp(11px, 0.9vw, 14px)/1.3 Titillium,
+    sans-serif;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  opacity: var(--controls);
+  color: #d5d1ca;
+}
+.cover-byline span {
+  margin: 0 0.35em;
+}
+#pit #selector {
+  left: 5.1%;
+  bottom: 4.5%;
+  opacity: var(--controls);
+  display: flex;
+  align-items: center;
+  gap: 1em;
+}
+#selector .eyebrow {
+  margin: 0;
+  color: #c8c5c3;
+  letter-spacing: 0.07em;
+  font-size: 11px;
+}
+#selector div {
+  gap: 1em;
+}
+#selector button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.42em;
+  min-height: 44px;
+  color: #c7c4c3;
+  font-size: 15px;
+}
+#selector button::before {
+  content: "";
+  width: 0.56em;
+  height: 0.56em;
+  border-radius: 50%;
+  background: var(--paint);
+}
+[data-car="rosso-qvist"] {
+  --paint: #df4a42;
+}
+[data-car="argent-f226"] {
+  --paint: #d5d6cb;
+}
+[data-car="midnight-tevy"] {
+  --paint: #617b9c;
+}
+#selector button::after {
+  bottom: 6px;
+  height: 1px;
+  background: #e7e4dd;
+}
+#pit #depart {
+  left: auto;
+  right: 4.8%;
+  bottom: 4.8%;
+  opacity: var(--controls);
+  min-height: 44px;
+  color: white;
+  border: 0;
+  padding: 8px 0.4em;
+  text-shadow: 0 1px 3px #17171d;
+}
+#pit #depart span {
+  font-family: Titillium, sans-serif;
+}
+#view:has(#pit.exposing) .mast {
+  opacity: var(--cover-mast, 0);
+}
+@media (max-width: 650px) and (max-aspect-ratio: 1/1) {
+  #pit .pit-title {
+    top: 9.3%;
+    left: 5.6%;
+    width: min(86vw, 40svh);
+  }
+  .edition-mark {
+    position: fixed;
+    left: 5.6vw;
+    top: max(22px, env(safe-area-inset-top));
+    font-size: 12px;
+    text-shadow: 0 1px 4px #000;
+  }
+  #pit #title {
+    margin: 0;
+  }
+  .cover-deck {
+    font-size: clamp(15px, 2.15svh, 19px);
+    margin-top: 1.4svh;
+    width: 76vw;
+    max-width: 31ch;
+  }
+  .cover-deck::before {
+    width: 60%;
+    margin-bottom: 0.52em;
+    height: 1px;
+  }
+  .cover-deck,
+  .cover-byline {
+    position: fixed;
+    left: 5.6vw;
+  }
+  .cover-deck {
+    bottom: 19svh;
+    max-width: 78vw;
+    text-shadow: 0 1px 4px #0b0c0e;
+  }
+  .cover-byline {
+    bottom: 15.2svh;
+    margin: 0;
+    font-size: 10px;
+  }
+  #pit #selector {
+    left: 5.6%;
+    bottom: max(2%, env(safe-area-inset-bottom));
+    display: block;
+  }
+  #selector .eyebrow {
+    font-size: 10px;
+  }
+  #selector div {
+    gap: 0.72em;
+  }
+  #selector button {
+    font-size: 13px;
+  }
+  #pit #depart {
+    right: 4%;
+    bottom: max(2%, env(safe-area-inset-bottom));
+    font-size: 14px;
+  }
+  #pit #depart span {
+    margin-left: 0.22em;
+  }
+}
+@media (max-width: 365px) and (max-aspect-ratio: 1/1) {
+  #pit #selector {
+    bottom: 1.25%;
+  }
+  #selector div {
+    gap: 0.5em;
+  }
+  #pit #depart {
+    right: 3.2%;
+    font-size: 13px;
+    bottom: 1.25%;
+  }
+  #selector button {
+    font-size: 12px;
+    gap: 0.24em;
+  }
+}
+@media (max-height: 510px) and (min-aspect-ratio: 1/1) {
+  #pit .pit-title {
+    top: 5%;
+    width: min(52vw, 64svh);
+  }
+  #pit #title {
+    margin-top: 2svh;
+  }
+  .cover-deck {
+    font-size: clamp(12px, 3.3svh, 16px);
+    margin-top: 1svh;
+    max-width: 40ch;
+  }
+  .cover-deck::before {
+    margin-bottom: 0.32em;
+  }
+  .cover-byline {
+    margin-top: 0.9svh;
+    font-size: 10px;
+  }
+  #pit #selector,
+  #pit #depart {
+    bottom: 1.5%;
+  }
+}
+@media (max-width: 350px) {
+  #pit #depart {
+    font-size: 12px;
+    right: 1.6%;
+  }
+  #pit #selector {
+    left: 3.8%;
+  }
+}

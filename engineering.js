@@ -11,17 +11,17 @@
   const xy = p => p.slice(0, 2).map(v => v.toFixed(1)).join(",");
   const roundPoint = (a, b, t) => [a * Math.cos(t), b * Math.sin(t)];
   const colors = {
-    silver: ["#364959", "#597389", "#8fa5b8", "#b6cbd8"],
-    pale: ["#455f77", "#708da4", "#adc3d1", "#d0e3e9"],
-    steel: ["#23384c", "#3c556d", "#6686a1", "#8faec3"],
-    carbon: ["#17252f", "#223645", "#344d5e", "#4d6878"],
-    tyre: ["#111a23", "#1c2a36", "#293a47", "#3a4e5a"],
-    mint: ["#22565c", "#337b7b", "#56b8ae", "#8ce3d3"],
-    violet: ["#413860", "#594f7f", "#8273a8", "#ab9ad0"],
-    copper: ["#60403b", "#8b5547", "#c27c57", "#e9a374"],
-    red: ["#562c39", "#793847", "#a94d58", "#dc716e"],
+    silver: ["#645f56", "#968d7d", "#c4bca9", "#e1dac9"],
+    pale: ["#80786c", "#ada594", "#d7cfbb", "#f0e9d7"],
+    steel: ["#4a4d49", "#686e67", "#93978b", "#c0c0b3"],
+    carbon: ["#393932", "#494941", "#59594f", "#747466"],
+    tyre: ["#262722", "#353630", "#46483f", "#5b5c51"],
+    mint: ["#4f5f54", "#677a6a", "#95a290", "#b9bead"],
+    violet: ["#62575a", "#817176", "#a99797", "#c5b9b4"],
+    copper: ["#6c4e3e", "#937057", "#b29474", "#d3b79a"],
+    red: ["#633f38", "#865446", "#ae7967", "#c99980"],
   };
-  const cyan = "#87eadb";
+  const accent = "#98503a";
 
   class Scene {
     constructor({ azimuth, elevation, scale, center }) {
@@ -55,7 +55,7 @@
       const world = points.map(p => add(p, this.offset));
       const depth = world.reduce((sum, p) => sum + dot(p, this.eye), 0) / world.length;
       const tone = Math.max(0, Math.min(3, Math.floor(1.08 + dot(normal, this.light) * 2.8)));
-      const stroke = this.selected ? "#74c9c2" : "#071421";
+      const stroke = this.selected ? "#9a4732" : "#3d3b32";
       const strength = this.selected ? .62 : .73;
       this.faces.push({
         depth,
@@ -64,7 +64,7 @@
           (edge ? ' stroke="' + stroke + '" stroke-opacity="' + strength + '" stroke-width="0.62"' : "") + '/>'
       });
     }
-    line(points, color = "#7da2b6", width = 1, dashed = false, overlay = false, bias = .4) {
+    line(points, color = "#766f61", width = 1, dashed = false, overlay = false, bias = .4) {
       const world = points.map(p => add(p, this.offset));
       const depth = world.reduce((sum, p) => sum + dot(p, this.eye), 0) / world.length + bias;
       const markup = '<polyline points="' + world.map(p => xy(this.project(p))).join(" ") +
@@ -136,15 +136,15 @@
           '" fill="none" stroke="' + color + '" stroke-width="' + width + '"/>');
       };
       for (let i = -x; i <= x; i += 20)
-        set([[i, -y, z], [i, y, z]], i % 60 === 0 ? "#47657976" : "#42617a30", 1);
+        set([[i, -y, z], [i, y, z]], i % 60 === 0 ? "#756b5836" : "#8e806619", 1);
       for (let j = -y; j <= y; j += 20)
-        set([[-x, j, z], [x, j, z]], j % 60 === 0 ? "#47657976" : "#42617a30", 1);
-      set([[-x, -y, z], [x, -y, z], [x, y, z], [-x, y, z], [-x, -y, z]], "#58778d70", 1);
+        set([[-x, j, z], [x, j, z]], j % 60 === 0 ? "#756b5836" : "#8e806619", 1);
+      set([[-x, -y, z], [x, -y, z], [x, y, z], [-x, y, z], [-x, -y, z]], "#756b5845", 1);
       for (let i = -x; i <= x; i += 20)
-        set([[i, y, z], [i, y + (i % 60 === 0 ? 7 : 4), z]], "#779caf80", 1);
+        set([[i, y, z], [i, y + (i % 60 === 0 ? 7 : 4), z]], "#736a595a", 1);
     }
     shadow(x, y) {
-      this.ground.unshift('<ellipse cx="' + x + '" cy="' + y + '" rx="246" ry="84" fill="#07121c" opacity=".5"/>');
+      this.ground.unshift('<ellipse cx="' + x + '" cy="' + y + '" rx="246" ry="84" fill="#756c58" opacity=".09"/>');
     }
     label(number, anchor, tag, chosen) {
       const [x, y] = this.project(anchor);
@@ -198,7 +198,7 @@
       sc.body([[-38,10,58,72],[-25,13,58,78],[54,13,55,72],[78,8,50,66]],"carbon");
       sc.rod([76,0,59],[91,0,55],7,"steel",16);
       for (let x = -24; x <= 66; x += 11)
-        sc.line([[x,3,73],[x+2,-5,73]],"#7995a6",1.2);
+        sc.line([[x,3,73],[x+2,-5,73]],"#736f63",1.2);
     });
     sc.inPart(offsets[1], active === 1, () => {
       const turbine = [-86,0,56];
@@ -236,18 +236,18 @@
       sc.block(92,1,34,33,18,8,"steel",2);
       for (let y = -18; y <= 18; y += 6) sc.block(96,y-1,34,28,2,2,"pale",.5);
       for (const y of [-21,21]) sc.rod([88,y,17],[80,y,17],3,"copper");
-      sc.line([[95,-17,34.5],[129,-17,34.5]], "#a49bc8", 1.5);
+      sc.line([[95,-17,34.5],[129,-17,34.5]], "#876f72", 1.5);
     });
     const flowStart = add([90,19,39], offsets[3]);
     const flowEnd = add([64,40,48], offsets[2]);
-    flowLine(sc,[flowStart,add(flowStart,[-10,15,5]),add(flowEnd,[8,15,2]),flowEnd],blend>.5,"#ffc08d");
+    flowLine(sc,[flowStart,add(flowStart,[-10,15,5]),add(flowEnd,[8,15,2]),flowEnd],blend>.5,"#9b653d");
     const tags = [[333,99],[647,133],[499,349],[134,324]];
     const anchors = [[37,-19,72],[-104,4,62],[60,40,34],[114,-15,33]];
     anchors.forEach((point,i)=>sc.label(i,add(point,offsets[i]),tags[i],active===i));
     return sc.svg();
   }
 
-  function flowLine(scene, points, reverse = false, color = "#72d2e2") {
+  function flowLine(scene, points, reverse = false, color = "#65756a") {
     const [first, midA, midB, last] = points.map(p => xy(scene.project(p)));
     const d = "M" + first + " C" + midA + " " + midB + " " + last;
     scene.annotations.push('<path d="' + d + '" fill="none" stroke="' + color + '" stroke-width="1.3" opacity=".29"/>');
@@ -300,7 +300,7 @@
       sc.body([[-168,36,10,23],[-143,44,9,17],[-118,43,11,14]], "steel");
       for (const sign of [-1,1]) {
         sc.line([[95,31*sign,12.3],[38,53*sign,12.3],[-13,66*sign,12.3],[-74,68*sign,12.3],
-          [-141,56*sign,12.3]], "#74b5be", 1.25);
+          [-141,56*sign,12.3]], "#858f7c", 1.25);
         for (const x of [-83,-65,-47,-30,-12,6]) sc.block(x,sign*58-2,12,8,4,1.8,"steel",.8);
         sc.block(28,sign*47-2,11,21,4,10,"carbon",1.2);
       }
@@ -317,9 +317,9 @@
         const y = 35*sign;
         sc.body([[-133,8,14,21],[-108,15,14,31],[-59,21,14,40],[-15,21,15,40],[10,15,16,34],[29,9,19,27]],"silver",y);
         sc.body([[3,11,22,34],[15,9,23,32],[23,7,23,28]],"carbon",y);
-        sc.line([[-127,y,25],[-91,y+11*sign,36],[-55,y+16*sign,40],[-18,y+14*sign,41],[6,y+9*sign,37]],"#81d8cd",1.55,false,false,1);
+        sc.line([[-127,y,25],[-91,y+11*sign,36],[-55,y+16*sign,40],[-18,y+14*sign,41],[6,y+9*sign,37]],"#a29b85",1.55,false,false,1);
         for (const x of [-95,-84,-73,-62])
-          sc.line([[x,y+7*sign,40],[x+4,y+14*sign,37]],"#1d3547",1.0);
+          sc.line([[x,y+7*sign,40],[x+4,y+14*sign,37]],"#4c4a40",1.0);
         sc.pipe([[-23,18*sign,48],[-16,17*sign,62],[3,15*sign,65],[18,10*sign,60],[28,0,53],[33,0,43]],2.55,"pale");
         sc.rod([15,15*sign,43],[23,22*sign,51],1.2,"carbon");
         sc.block(21,22*sign-4,51,8,8,3,"steel",2);
@@ -336,7 +336,7 @@
         sc.plate([[148,sign*10],[162,sign*13],[169,sign*63],[160,sign*75],[146,sign*73],[145,sign*52]], 10, 14,"steel");
         sc.plate([[-26,sign*12],[-11,sign*14],[0,sign*70],[-10,sign*74],[-26,sign*71],[-32,sign*45]], -2, 2.7, "mint",frontFlap);
         sc.plate([[130,sign*71],[161,sign*71],[174,sign*68],[167,sign*76],[132,sign*78]],7,24,"carbon");
-        sc.line([[135,sign*72,24],[159,sign*71,24],[170,sign*69,22]],"#8cb0bb",1);
+        sc.line([[135,sign*72,24],[159,sign*71,24],[170,sign*69,22]],"#8c8675",1);
         sc.rod(frontFlap([-12,45*sign,2.5]),frontFlap([-12,45*sign,4.2]),1.3,"pale",8);
       }
     });
@@ -349,7 +349,7 @@
       sc.plate([[0,-45],[11,-46],[26,-42],[26,42],[11,46],[0,45]], 2.8, 4.0, "pale",rearFlap);
       for (const sign of [-1,1]) {
         sc.plate([[-192,57*sign],[-151,53*sign],[-148,61*sign],[-187,65*sign]], 42, 90, "carbon");
-        sc.line([[-190,64*sign,89],[-154,60*sign,89]],"#7cacbb",1.0);
+        sc.line([[-190,64*sign,89],[-154,60*sign,89]],"#938c79",1.0);
         sc.rod([-186,59*sign,87],[-184,59*sign,88],2.25,"steel",9);
       }
     });
@@ -391,7 +391,7 @@
         [11,70],[26,26],[32,0],[26,-26],[11,-70]], 11, 17, "carbon");
       for (const side of [-1, 1]) {
         sc.plate([[27,side*18],[62,side*21],[53,side*100],[47,side*112],[15,side*109],[18,side*64]], 16, 20, "steel");
-        sc.line([[51,side*109,20],[57,side*84,20],[66,side*39,19],[71,side*20,18]], "#77b3c3", 1.4);
+        sc.line([[51,side*109,20],[57,side*84,20],[66,side*39,19],[71,side*20,18]], "#817b69", 1.4);
         for (let v = 26; v <= 100; v += 15) sc.block(19,v*side-1,19,12,2,2,"steel",.5);
       }
     });
@@ -410,7 +410,7 @@
       for (const side of [-1, 1]) {
         sc.plate([[-14,side*108],[15,side*107],[48,side*110],[57,side*115],[31,side*121],[-12,side*120]], 13, 53, "carbon");
         sc.plate([[-12,side*107],[15,side*106],[48,side*109],[54,side*114],[31,side*120],[-11,side*119]], 53, 57, "steel");
-        sc.line([[-9,side*120,48],[26,side*121,48],[47,side*116,48]], "#78b0c4", 1.3);
+        sc.line([[-9,side*120,48],[26,side*121,48],[47,side*116,48]], "#7b7463", 1.3);
         for (const x of [1,18,35]) {
           sc.rod([x,side*120,32],[x,side*122,32],1.4,"pale",8);
         }
@@ -424,7 +424,7 @@
         sc.block(16,side*12-2,14,21,4,10,"steel",1);
         sc.rod([-60,side*19,34],[-48,side*52,28],2.25,"carbon");
         sc.rod([-38,side*18,35],[-48,side*52,28],2,"steel");
-        sc.line([[-87,10*side,64],[-47,9*side,53],[-10,7*side,43],[27,6*side,32]], "#66b9be", 1.15);
+        sc.line([[-87,10*side,64],[-47,9*side,53],[-10,7*side,43],[27,6*side,32]], "#81775f", 1.15);
       }
     });
     for (const y of [-89,-54,54,89]) {
@@ -461,7 +461,7 @@
       scene.plate([[25,-92],[35,-87],[42,-60],[44,0],[42,60],[35,87],[25,92],[32,56],[34,0],[32,-56]],
         59, 62, "pale");
       for (const side of [-1,1]) {
-        scene.line([[-28,90*side,59],[-18,62*side,60],[-11,29*side,60],[0,0,60]],"#9db9c5",1.15);
+        scene.line([[-28,90*side,59],[-18,62*side,60],[-11,29*side,60],[0,0,60]],"#938877",1.15);
         for (const y of [48,63,78,93]) scene.block(-19,y*side-1,59,9,2,1.4,"carbon",.4);
       }
     });
@@ -489,7 +489,7 @@
       scene.plate(outline, -side*111, -side*104,"carbon",mountSide);
       scene.plate([[-42,81],[-29,102],[13,100],[34,89],[28,84],[15,91],[-30,92]],-side*112,-side*110,"steel",mountSide);
       for (const x of [-28,-10,10,28]) scene.rod([x,side*111,59],[x,side*112,59],1.45,"pale",8);
-      scene.line([[-32,112*side,38],[12,112*side,40],[31,112*side,53]],"#7095a8",1.15);
+      scene.line([[-32,112*side,38],[12,112*side,40],[31,112*side,53]],"#7f7868",1.15);
     });
 
     scene.inPart(offsets[3], active === 3, () => {
@@ -512,7 +512,7 @@
     }
     if (showPath) {
       const guide = Array.from({length: 19}, (_, i) => add(flapAt(i/18)([37,-96,2]), offsets[1]));
-      scene.line(guide, "#e7ab76", 1.1, true, true);
+      scene.line(guide, "#a56644", 1.1, true, true);
     }
     const anchors = [[37,63,59],transform([-4,-58,5]),[6,111,93],[8,13,17]];
     const tags = [[133,317],[184,116],[660,146],[658,334]];
@@ -787,8 +787,6 @@
     lab.querySelector("#diagram-desc").textContent = info.description;
     lab.querySelector("[data-study-source]").href = info.links[0];
     lab.querySelector("[data-study-rules]").href = info.links[1];
-    records.hidden = !notes.some(note => note.dataset.notebook === id);
-    for (const note of notes) note.hidden = note.dataset.notebook !== id;
     drawControls();
     slider.value = state().spread;
     changeSpread();
@@ -801,7 +799,8 @@
     const note = notes.find(entry => entry.id === fragment);
     const key = note?.dataset.notebook ?? fragment;
     selectStudy(Object.hasOwn(studies, key) ? key : defaultStudy);
-    if (note) requestAnimationFrame(() => note.scrollIntoView({ block: "start" }));
+    const target = note ?? (Object.hasOwn(studies, key) || fragment === lab.id ? lab : null);
+    if (target) requestAnimationFrame(() => target.scrollIntoView({ block: "start" }));
   }
 
   tabs.forEach((tab, index) => {
@@ -848,6 +847,7 @@
       if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
       event.preventDefault();
       selectStudy(link.dataset.openStudy, true);
+      tabs.find(tab => tab.dataset.study === id)?.focus({ preventScroll: true });
       lab.scrollIntoView({ block: "start" });
     });
   });

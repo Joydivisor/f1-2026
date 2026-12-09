@@ -23,6 +23,15 @@
     }
   }
 
+  if (new URLSearchParams(location.search).get("from") === "collection") {
+    const imprint = document.querySelector(".imprint");
+    if (imprint) {
+      imprint.href = "index.html#collection/reference";
+      imprint.textContent = "← Collection";
+      imprint.setAttribute("aria-label", "Return to the collection reference index");
+    }
+  }
+
   const progressBar = document.querySelector(".topbar");
   let progressFrame = 0;
 
@@ -37,159 +46,37 @@
     if (!progressFrame) progressFrame = requestAnimationFrame(updateProgress);
   }
 
-  window.addEventListener("scroll", scheduleProgress, { passive: true });
-  window.addEventListener("resize", scheduleProgress);
-  document.addEventListener("toggle", scheduleProgress, true);
-  document.querySelector("main").addEventListener("load", scheduleProgress, true);
-  scheduleProgress();
+  if (!document.querySelector(".reader-stage")) {
+    window.addEventListener("scroll", scheduleProgress, { passive: true });
+    window.addEventListener("resize", scheduleProgress);
+    document.addEventListener("toggle", scheduleProgress, true);
+    document.querySelector("main").addEventListener("load", scheduleProgress, true);
+    scheduleProgress();
+  }
 
-  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
-
-  let linkPress;
-  document.addEventListener("dragstart", event => {
-    if (event.target.closest("a[href], img")) event.preventDefault();
+  const contents = document.querySelector(".contents");
+  const contentsButton = contents.querySelector("summary");
+  document.addEventListener("keydown", event => {
+    if (event.key === "Escape" && contents.open) {
+      contents.open = false;
+      contentsButton.focus();
+    }
   });
-  document.addEventListener("pointerdown", event => {
-    const link = event.target.closest("a[href]");
-    linkPress = event.pointerType === "mouse" && event.button === 0 && link
-      ? { link, pointer: event.pointerId, x: event.clientX, y: event.clientY, dragged: false }
-      : undefined;
-  }, { capture: true, passive: true });
-  document.addEventListener("pointermove", event => {
-    if (!linkPress || linkPress.pointer !== event.pointerId || !(event.buttons & 1)) return;
-    if (Math.hypot(event.clientX - linkPress.x, event.clientY - linkPress.y) >= 8) linkPress.dragged = true;
-  }, { capture: true, passive: true });
   document.addEventListener("click", event => {
-    if (event.detail > 0 && linkPress?.dragged && event.target.closest("a[href]") === linkPress.link) {
-      event.preventDefault();
-      event.stopPropagation();
+    if (contents.open && (!contents.contains(event.target) || event.target.closest(".contents-sheet a"))) {
+      contents.open = false;
     }
-    linkPress = undefined;
-  }, true);
+  });
+  contents.addEventListener("focusout", event => {
+    if (event.relatedTarget && !contents.contains(event.relatedTarget)) contents.open = false;
+  });
 
-  function setUpIndicators(groups) {
-    const positions = new Map();
-    let frame = 0;
-    let fontsReady = false;
-
-    function place(group, item, allowSlide = true) {
-      if (!item?.offsetWidth) {
-        group.removeAttribute("data-indicator");
-        group.removeAttribute("data-slide");
-        positions.delete(group);
-        return;
-      }
-      const rect = [item.offsetLeft, item.offsetTop, item.offsetWidth, item.offsetHeight];
-      const previous = positions.get(group);
-      const canSlide = allowSlide && previous?.item.parentElement === group && previous.item !== item && !reducedMotion.matches;
-      if (previous?.item === item && rect.every((value, index) => value === previous.rect[index])) return;
-
-      group.toggleAttribute("data-slide", canSlide);
-      ["x", "y", "width", "height"].forEach((name, index) => {
-        group.style.setProperty(`--indicator-${name}`, `${rect[index]}px`);
-      });
-      group.setAttribute("data-indicator", "");
-      positions.set(group, { item, rect });
-    }
-
-    function update() {
-      frame = 0;
-      for (const group of groups) {
-        const item = group.querySelector(":scope > [data-destination]") ??
-          group.querySelector(':scope > :is([aria-current], [aria-selected="true"], [aria-pressed="true"])');
-        place(group, item);
-      }
-    }
-
-    function invalidate() {
-      if (fontsReady && !frame) frame = requestAnimationFrame(update);
-    }
-
-    const resize = new ResizeObserver(invalidate);
-    const selection = new MutationObserver(invalidate);
-    for (const group of groups) {
-      resize.observe(group);
-      selection.observe(group, {
-        childList: true,
-        subtree: true,
-        attributes: true,
-        attributeFilter: ["aria-current", "aria-selected", "aria-pressed", "hidden"],
-      });
-    }
-    document.fonts.ready.then(() => {
-      fontsReady = true;
-      update();
-    });
-
-    const nav = document.querySelector(".site-nav");
-    const currentLink = nav.querySelector('[aria-current="page"]');
-    if (!currentLink) return;
-    let pending;
-    let navigation;
-
-    function resetNavigation() {
-      clearTimeout(navigation);
-      if (!pending) return;
-      pending.removeAttribute("data-destination");
-      pending = undefined;
-      place(nav, currentLink, false);
-    }
-
-    nav.addEventListener("click", event => {
-      const link = event.target.closest("a[href]");
-      if (!link || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-      if (link === currentLink || !fontsReady || reducedMotion.matches) {
-        resetNavigation();
-        return;
-      }
-      event.preventDefault();
-      clearTimeout(navigation);
-      pending?.removeAttribute("data-destination");
-      pending = link;
-      link.setAttribute("data-destination", "");
-      place(nav, link);
-      navigation = setTimeout(() => location.assign(link.href), 220);
-    });
-    window.addEventListener("pagehide", () => clearTimeout(navigation));
-    window.addEventListener("pageshow", resetNavigation);
+  function revealRace() {
+    const race = document.getElementById(location.hash.slice(1));
+    if (race?.matches("details.race")) race.open = true;
   }
-
-  function setUpChapters(nav) {
-    const links = [...nav.querySelectorAll("a")];
-    const chapters = links.map(link => document.getElementById(link.hash.slice(1)));
-    const inserts = [...document.querySelectorAll("[data-chapter-for]")];
-    function showChapter(id) {
-      chapters.forEach((chapter, index) => {
-        const active = chapter.id === id;
-        chapter.hidden = !active;
-        if (active) links[index].setAttribute("aria-current", "location");
-        else links[index].removeAttribute("aria-current");
-      });
-      for (const insert of inserts) insert.hidden = insert.dataset.chapterFor !== id;
-      scheduleProgress();
-    }
-
-    function fromFragment() {
-      const target = document.getElementById(location.hash.slice(1));
-      const chapter = target?.closest(".chapter");
-      showChapter(chapter?.id ?? chapters[0].id);
-      if (target?.matches("details.race")) target.open = true;
-      if (chapter) requestAnimationFrame(() => {
-        const destination = target === chapter ? nav : target;
-        destination.scrollIntoView({ block: "start" });
-      });
-    }
-
-    nav.addEventListener("click", event => {
-      const link = event.target.closest("a");
-      if (!link || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-      event.preventDefault();
-      if (location.hash !== link.hash) history.pushState(null, "", link.hash);
-      showChapter(link.hash.slice(1));
-    });
-    window.addEventListener("hashchange", fromFragment);
-    fromFragment();
-  }
+  window.addEventListener("hashchange", revealRace);
+  revealRace();
 
   function setUpAlbumMenu(picker) {
     const field = picker.closest(".album-select");
@@ -390,33 +277,6 @@
     fromFragment();
   }
 
-  async function showStarCount(star) {
-    if (location.protocol !== "https:") return;
-    const badge = star.querySelector("[data-star-count]");
-    const cacheKey = "f1-season-github-stars";
-    let count;
-    try {
-      const cached = JSON.parse(sessionStorage.getItem(cacheKey));
-      if (cached && Date.now() - cached.time < 300000) count = cached.count;
-    } catch { /* Browsing with storage blocked still allows the public count. */ }
-
-    if (!Number.isSafeInteger(count)) {
-      try {
-        const response = await fetch("https://api.github.com/repos/Joydivisor/f1-2026", { credentials: "omit" });
-        if (!response.ok) return;
-        count = (await response.json()).stargazers_count;
-        if (!Number.isSafeInteger(count) || count < 0) return;
-      } catch { return; }
-      try {
-        sessionStorage.setItem(cacheKey, JSON.stringify({ time: Date.now(), count }));
-      } catch { /* The link and count also work without storage. */ }
-    }
-    badge.textContent = new Intl.NumberFormat("en", { notation: "compact" }).format(count);
-    badge.title = `${count.toLocaleString("en")} GitHub ${count === 1 ? "star" : "stars"}`;
-    badge.hidden = false;
-    star.setAttribute("aria-label", `Star f1-2026 on GitHub, ${badge.title}`);
-  }
-
   function setUpPhotos(dialog) {
     const stage = dialog.querySelector(".photo-stage");
     const status = stage.querySelector(".photo-status");
@@ -598,15 +458,11 @@
     showRound();
   }
 
-  const chapterNav = document.querySelector("[data-chapter-tabs]");
   const album = document.querySelector("#album");
   const photoDialog = document.querySelector("[data-photo-dialog]");
   const chart = document.querySelector(".chart");
 
-  if (chapterNav) setUpChapters(chapterNav);
   if (album) setUpAlbum(album);
   if (typeof photoDialog?.showModal === "function") setUpPhotos(photoDialog);
   if (chart) setUpChart(chart);
-  setUpIndicators(document.querySelectorAll("[data-segmented]"));
-  showStarCount(document.querySelector(".github-star"));
 })();
