@@ -1246,7 +1246,11 @@
     moveTo(pos * limit, false);
   });
   resizeObserver.observe(view);
-  addEventListener("hashchange", readLocation);
+  const syncLocation = () => {
+    if (activeHash !== location.hash) readLocation();
+  };
+  addEventListener("popstate", syncLocation);
+  addEventListener("hashchange", syncLocation);
   function suspend() {
     if (mode === "route" && limit)
       lastPosition = clamp((scrollY * factor) / limit, 0, 1);
