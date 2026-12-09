@@ -8,11 +8,11 @@
   <title>The Season I Won’t Forget · Sequence Edition</title>
   <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
   <link rel="stylesheet" href="icons.css">
-  <link rel="stylesheet" href="sequence.css?v=collection-nav">
+  <link rel="stylesheet" href="sequence.css?v=windowed">
   <link rel="preload" href="assets/sequence/03.js" as="script">
   <link rel="preload" href="assets/album/p03-1.webp" as="image" fetchpriority="high">
   <script defer src="assets/sequence/book.js"></script>
-  <script defer src="sequence.js?v=collection-nav"></script>
+  <script defer src="sequence.js?v=collection-sections"></script>
 </head>
 <body>
   <main id="book" tabindex="-1" aria-label="The Season I Won’t Forget">
@@ -28,11 +28,11 @@
       <p id="rest-place" class="eyeline"></p>
       <h1 id="rest-title">Recap paused.</h1>
       <button class="word-action" data-action="resume">Continue reading <span aria-hidden="true">→</span></button>
-      <a class="word-action" href="index.html#collection/reference">Exit to Collection <span class="icon icon--contents" aria-hidden="true"></span></a>
+      <a class="word-action" href="index.html#collection">Exit to Collection <span class="icon icon--contents" aria-hidden="true"></span></a>
     </section>
   </main>
   <div id="specimen" aria-hidden="true"><img width="1100" height="560" alt=""></div>
-  <a id="book-exit" href="index.html#collection/reference" hidden><span class="icon icon--contents" aria-hidden="true"></span> Exit to Collection</a>
+  <a id="book-exit" href="index.html#collection" hidden><span class="icon icon--contents" aria-hidden="true"></span> Exit to Collection</a>
   <button id="pause" class="pause" aria-label="Pause and reading options" aria-haspopup="dialog" title="Pause · Esc" hidden><span aria-hidden="true"></span></button>
   <p id="cue" class="cue" aria-hidden="true" hidden></p>
   <p class="sr" role="status" id="status" aria-live="polite" aria-atomic="true"></p>
@@ -41,7 +41,7 @@
     <h2 id="options-title"></h2>
     <button class="word-action" data-action="close">Continue reading <span aria-hidden="true">→</span></button>
     <div class="options-list">
-      <a href="index.html#collection/reference"><span class="icon icon--contents" aria-hidden="true"></span> Exit to Collection</a>
+      <a href="index.html#collection"><span class="icon icon--contents" aria-hidden="true"></span> Exit to Collection</a>
       <button data-action="back">Previous spread</button><button data-action="next">Next spread</button>
       <button data-action="inspect">Inspect original spread</button><button data-action="hub" hidden>Original book index</button>
       <button data-action="paint">Change livery</button><a id="study-link" hidden>Open engineering study</a>

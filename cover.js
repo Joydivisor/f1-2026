@@ -5,6 +5,7 @@
   const canvas = document.querySelector("#portrait-grain");
   const context = canvas.getContext("2d");
   const title = document.querySelector("#title");
+  const footer = pit.querySelector(".cover-foot");
   const rows = Array.from(title.querySelectorAll(".title-row"));
   const reduce = matchMedia("(prefers-reduced-motion: reduce)");
   const plate = window.CoverPlate;
@@ -85,12 +86,13 @@
         );
       }),
     );
-    const parent = title.offsetParent;
+    const coverBox = pit.getBoundingClientRect();
+    const titleBox = title.getBoundingClientRect();
     letters = {
-      x: parent.offsetLeft + title.offsetLeft,
-      y: parent.offsetTop + title.offsetTop,
-      w: title.offsetWidth,
-      h: title.offsetHeight,
+      x: titleBox.left - coverBox.left,
+      y: titleBox.top - coverBox.top,
+      w: Math.max(1, titleBox.width),
+      h: titleBox.height,
     };
     const ratio = Math.min(window.devicePixelRatio || 1, 1.5);
     canvas.width = Math.round(width * ratio);
@@ -227,11 +229,13 @@
     }
     c.globalAlpha = 1;
   }
+  const carSize = (w) => Math.min(w * (w <= 650 ? 0.132 : 0.052), 77);
   function parked(w = width, h = height) {
     const compact = w <= 650;
+    const unblockedY = footer.offsetTop - carSize(w) * (470 / 1600) - 8;
     return {
       x: w * (compact ? 0.859 : 0.895),
-      y: h * (compact ? 0.798 : 0.853),
+      y: Math.min(h * (compact ? 0.798 : 0.853), unblockedY),
     };
   }
   function choreograph(t) {
@@ -253,7 +257,7 @@
       y,
       angle: blend(a, 0, ease((progress - 0.58) / 0.42)),
       alpha: ease(progress / 0.13),
-      size: Math.min(width * (small ? 0.132 : 0.052), 77),
+      size: carSize(width),
     };
     // Each edge follows the car's actual sweep. Row masks retain the printed glyph shapes.
     rows.forEach((row, i) => {
@@ -366,6 +370,8 @@
     if (rect && startTime === null) choreograph(lastFrame);
   });
   observer.observe(pit);
+  observer.observe(title);
+  observer.observe(footer);
   reduce.addEventListener("change", (event) => {
     if (event.matches) finish();
   });

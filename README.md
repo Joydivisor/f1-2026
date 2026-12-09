@@ -14,7 +14,7 @@
 
 ## 沿赛车线阅读
 
-[打开目录](index.html#collection)可以直接查阅 23 站赛记、相册和资料。[从五盏红灯开始](index.html#start)可以重播开场，选定赛车后用滚轮、轻扫或方向键沿赛车线阅读。用 **Read this stop** 打开赛记，点图片则直接放大。阅读中随时点 **Exit to Collection**，之后从目录的 **Continue Reading** 回到浏览器中保存的位置。开场可跳过，系统开启减少动态效果时直接显示封面。
+[打开目录](index.html#collection)可直达 23 站赛记、赛季故事、相册、工程、赛果和无线电。原册和逐页索引位于 **Story**。[从五盏红灯开始](index.html#start)可以重播开场，选定赛车后用滚轮、轻扫或方向键沿赛车线阅读。用 **Read this stop** 打开赛记，点图片则直接放大。阅读中随时点 **Exit to Collection**，之后从目录的 **Continue Reading** 回到浏览器中保存的位置。开场可跳过，系统开启减少动态效果时直接显示封面。
 
 [原册 58 页](spreads.html#p1) · [赛车模型、作者与许可](assets/cars/CREDITS.md) · [阅读字体与许可](assets/fonts/sequence/)
 

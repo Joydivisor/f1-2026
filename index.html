@@ -36,16 +36,16 @@
       }
     </style>
     <link rel="stylesheet" href="icons.css" />
-    <link rel="stylesheet" href="line.css?edition=stable-collection" />
-    <link rel="stylesheet" href="cover.css?edition=print-type" />
+    <link rel="stylesheet" href="line.css?edition=windowed" />
+    <link rel="stylesheet" href="cover.css?edition=windowed" />
     <link rel="stylesheet" href="photo-viewer.css" />
     <link rel="preload" href="assets/cover/lettering.svg" as="image" />
     <script defer src="assets/cover/portrait.js"></script>
-    <script defer src="cover.js?edition=public-collection"></script>
+    <script defer src="cover.js?edition=windowed"></script>
     <script defer src="assets/sequence/book.js"></script>
     <script defer src="line-score.js?edition=photo-details"></script>
     <script defer src="photo-viewer.js"></script>
-    <script defer src="line.js?edition=stable-collection"></script>
+    <script defer src="line.js?edition=windowed"></script>
   </head>
   <body>
     <main id="runway" aria-label="The 2026 season">
@@ -81,36 +81,42 @@
           <canvas id="portrait-grain" aria-hidden="true"></canvas>
           <div class="pit-title">
             <p class="edition-mark">Formula 1 / 2026</p>
-            <h1 id="title" aria-label="The season I won’t forget">
-              <span class="title-row" aria-hidden="true"><i></i></span>
-              <span class="title-row" aria-hidden="true"><i></i></span>
-              <span class="title-row" aria-hidden="true"><i></i></span>
-              <span class="title-row" aria-hidden="true"><i></i></span>
-            </h1>
-            <div class="cover-deck">
-              <p>A year in motion.</p>
-              <p>
-                From the first turn of a wheel to the last word on the radio.
+            <div class="cover-type">
+              <h1 id="title" aria-label="The season I won’t forget">
+                <span class="title-row" aria-hidden="true"><i></i></span>
+                <span class="title-row" aria-hidden="true"><i></i></span>
+                <span class="title-row" aria-hidden="true"><i></i></span>
+                <span class="title-row" aria-hidden="true"><i></i></span>
+              </h1>
+            </div>
+            <div class="cover-copy">
+              <div class="cover-deck">
+                <p>A year in motion.</p>
+                <p>
+                  From the first turn of a wheel to the last word on the radio.
+                </p>
+              </div>
+              <p class="cover-byline">
+                Roger Gong <span>·</span> Personal edition
               </p>
             </div>
-            <p class="cover-byline">
-              Roger Gong <span>·</span> Personal edition
-            </p>
           </div>
-          <div id="selector">
-            <p class="eyebrow" id="choose">Choose your car</p>
-            <div role="group" aria-labelledby="choose">
-              <button data-car="rosso-qvist" aria-pressed="true">Rosso</button
-              ><button data-car="argent-f226" aria-pressed="false">
-                Argent</button
-              ><button data-car="midnight-tevy" aria-pressed="false">
-                Midnight
-              </button>
+          <div class="cover-foot">
+            <div id="selector">
+              <p class="eyebrow" id="choose">Choose your car</p>
+              <div role="group" aria-labelledby="choose">
+                <button data-car="rosso-qvist" aria-pressed="true">Rosso</button
+                ><button data-car="argent-f226" aria-pressed="false">
+                  Argent</button
+                ><button data-car="midnight-tevy" aria-pressed="false">
+                  Midnight
+                </button>
+              </div>
             </div>
+            <button id="depart" class="word">
+              Follow the season <span>⟶</span>
+            </button>
           </div>
-          <button id="depart" class="word">
-            Follow the season <span>⟶</span>
-          </button>
         </section>
         <button id="ending" hidden class="word">
           Open your collection <span>⟶</span>
@@ -180,7 +186,10 @@
       <nav id="shelves" aria-label="Collection sections">
         <a href="#collection">Grands Prix</a>
         <a href="#collection/story">Story</a>
-        <a href="#collection/reference">Reference</a>
+        <a href="album.html">Album</a>
+        <a href="anatomy.html">Engineering</a>
+        <a href="archive.html">Results</a>
+        <a href="radio.html">Radio</a>
       </nav>
       <div id="shelf"></div>
     </section>

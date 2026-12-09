@@ -129,7 +129,9 @@ button[hidden],
 }
 .item.photo figcaption {
   position: absolute;
-  bottom: -20px;
+  top: calc(100% + 4px);
+  left: 0;
+  width: max-content;
   font-size: 12px;
   letter-spacing: 0.05em;
 }
@@ -151,7 +153,7 @@ button[hidden],
 }
 .item h2 {
   font:
-    800 clamp(27px, 3.85vw, 74px)/1.05 "Memory Book Display",
+    800 clamp(27px, min(3.85vw, 9.2svh), 74px)/1.05 "Memory Book Display",
     Arial,
     sans-serif;
   letter-spacing: normal;
@@ -176,7 +178,7 @@ button[hidden],
 }
 .item.voice h2 {
   font:
-    italic clamp(36px, 5.1vw, 93px)/1.02 NotoDisplay,
+    italic clamp(36px, min(5.1vw, 10svh), 93px)/1.02 NotoDisplay,
     Georgia,
     serif;
   text-transform: none;
@@ -184,13 +186,13 @@ button[hidden],
 }
 .item.study h2 {
   font:
-    500 clamp(38px, 5.1vw, 92px)/1.04 "Memory Book Hand",
+    500 clamp(38px, min(5.1vw, 10svh), 92px)/1.04 "Memory Book Hand",
     cursive;
   letter-spacing: normal;
   text-transform: none;
 }
 .item.act h2 {
-  font-size: clamp(50px, 7.5vw, 146px);
+  font-size: clamp(50px, min(7.5vw, 14svh), 146px);
   line-height: 1.01;
 }
 .item.race small,
@@ -200,7 +202,7 @@ button[hidden],
   color: var(--accent);
 }
 .item.end h2 {
-  font-size: clamp(48px, 6.8vw, 108px);
+  font-size: clamp(48px, min(6.8vw, 12.5svh), 108px);
 }
 #machine {
   position: absolute;
@@ -529,16 +531,21 @@ dialog h2,
 .lib-replay .icon { color: #9a373b; margin-left: .3em; }
 #shelves {
   display: flex;
-  column-gap: clamp(22px, 2.7vw, 46px);
+  flex-wrap: wrap;
+  column-gap: clamp(20px, 2.7vw, 46px);
   margin-bottom: clamp(20px, 3.2vw, 52px);
 }
 #shelves a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
   padding: 13px 0 9px;
+  white-space: nowrap;
   color: #565951;
   border-bottom: 2px solid transparent;
 }
 #shelves a[aria-current] { color: #81282f; border-color: #ac3139; }
-#shelf.editorial-pair, #shelf.reference-index {
+#shelf.editorial-pair {
   display: grid;
   grid-template-columns: minmax(0, 1.42fr) minmax(0, 1fr);
   align-items: start;
@@ -566,7 +573,7 @@ dialog h2,
   border-bottom: 1px solid #cbc8bf;
   padding: clamp(13px, 1.35vw, 25px) 0;
 }
-.story-acts, .reference-rows { border-top: 1px solid #82847d; }
+.story-acts { border-top: 1px solid #82847d; }
 .index-name {
   font: 600 clamp(19px, 1.75vw, 30px)/1.18 Titillium, sans-serif;
 }
@@ -657,12 +664,13 @@ dialog h2,
   .lib-head { align-items: flex-start; flex-direction: column; gap: 0; padding-bottom: 4px; }
   #lib-title { font-size: clamp(30px, 8.8vw, 60px); }
   .lib-replay { font-size: 14px; padding: 10px 0; }
-  #shelf.editorial-pair, #shelf.reference-index { grid-template-columns: 1fr; gap: 24px; }
+  #shelf.editorial-pair { grid-template-columns: 1fr; gap: 24px; }
   .index-row { grid-template-columns: 68px 1fr auto; padding: 14px 0; }
   .race-act { grid-template-columns: 1fr; gap: 0; }
   .race-act header { padding: 12px 0 4px; }
   .race-rows { grid-template-columns: 1fr; }
-  #shelves { column-gap: 26px; }
+  #shelves { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: .8rem; }
+  #shelves a { font-size: 15px; }
   .plate-caption { padding-top: 8px; }
   #shortcut { font-size: 14px; }
   #track-controls { align-items: flex-start; flex-direction: column; gap: .25rem; }
@@ -740,29 +748,20 @@ dialog h2,
   }
 }
 @media (max-height: 490px) and (min-aspect-ratio: 1/1) {
-  .pit-title {
-    top: 17%;
-  }
-  .pit-title .eyebrow {
-    margin-bottom: 1vh;
-  }
-  .pit-title h1 {
-    font-size: 9.2vh;
-  }
-  #selector,
-  #depart {
-    bottom: 4%;
-  }
   .item .body {
-    display: none;
+    font-size: clamp(13px, 3.15svh, 16px);
+    line-height: 1.34;
   }
   .item h2,
   .item.voice h2,
   .item.study h2 {
-    font-size: 6.7vh;
+    font-size: clamp(20px, min(5.5vw, 6.8svh), 44px);
   }
   .item.act h2 {
-    font-size: 10vh;
+    font-size: clamp(30px, 10.4svh, 62px);
+  }
+  .item.end h2 {
+    font-size: clamp(29px, 9.6svh, 56px);
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -880,7 +879,7 @@ dialog h2,
 
 .item.stat h2 {
   font:
-    italic clamp(36px, 4.4vw, 86px)/1.03 NotoDisplay,
+    italic clamp(28px, min(4.4vw, 8.5svh), 86px)/1.03 NotoDisplay,
     Georgia,
     serif;
   text-transform: none;

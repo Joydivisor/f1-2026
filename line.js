@@ -16,6 +16,7 @@
     library = $("#library"),
     ending = $("#ending");
   const trackControls = $("#track-controls");
+  const mast = view.querySelector(".mast");
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const mix = (a, b, t) => a + (b - a) * t;
   const smooth = (t) => t * t * (3 - 2 * t);
@@ -232,6 +233,7 @@
       width: 0,
     };
   });
+  const textNodes = nodes.filter((node) => node.item.kind === "words");
   const bands = score.fields.map((field) => {
     const el = make("div", "field");
     el.style.backgroundColor = field.paper;
@@ -272,6 +274,12 @@
     impressions.forEach(({ el, x }) => {
       el.style.left = pixel(x) + "px";
     });
+    // Measure the navigation even when the cover is in front of the racing line.
+    const controlsHidden = trackControls.hidden;
+    trackControls.hidden = false;
+    const textTop = Math.max(H * 0.098, mast.offsetTop + mast.offsetHeight + 8);
+    const textBottom = Math.min(H * 0.945, trackControls.offsetTop - 8);
+    trackControls.hidden = controlsHidden;
     nodes.forEach((node) => {
       const { item, element, data } = node;
       if (item.kind === "date") {
@@ -316,16 +324,15 @@
           : Math.max(...samples);
       const gap =
         H * (node.crosses ? -0.05 : data ? 0.025 : small ? 0.06 : 0.068);
-      const room = upper
-        ? midY - gap - Math.max(H * 0.098, 65)
-        : H * 0.945 - midY - gap;
+      const edge = clamp(midY + (upper ? -gap : gap), textTop, textBottom);
       if (data) {
         const [x0, y0, x1, y1] = data.box,
           aspect = (x1 - x0) / (y1 - y0);
+        const room = upper ? edge - textTop : textBottom - edge;
         const h = Math.min(
           width / aspect,
           H * item.height * (node.crosses ? 1.48 : 1.21),
-          room - (item.caption ? 18 : 0),
+          Math.max(1, room - (item.caption ? 22 : 0)),
         );
         width = h * aspect;
         element.style.height = h + "px";
@@ -340,26 +347,36 @@
         const teamPhoto = nodes.find(
           (n) => n.item.page === 34 && n.item.kind === "photo",
         );
-        if (small) {
-          // Keep the champion's age with the photograph on a portrait screen.
+        const photoBottom = H - parseFloat(teamPhoto.element.style.bottom);
+        const spaceAbove = photoBottom - parseFloat(teamPhoto.element.style.height) - H * 0.04;
+        if (small && spaceAbove >= textTop + 48) {
           element.style.left = teamPhoto.left + "px";
           node.left = teamPhoto.left;
-          element.style.width = W * 0.9 + "px";
-          element.style.bottom =
-            parseFloat(teamPhoto.element.style.bottom) +
-            parseFloat(teamPhoto.element.style.height) +
-            H * 0.04 +
-            "px";
+          node.width = W * 0.9;
+          element.style.width = node.width + "px";
+          element.style.bottom = H - spaceAbove + "px";
         } else {
-          element.style.top =
-            Math.max(
-              midY + gap,
-              H - parseFloat(teamPhoto.element.style.bottom) + 20,
-            ) + "px";
+          element.style.top = Math.min(Math.max(edge, photoBottom + 20), textBottom - 36) + "px";
         }
       } else if (upper)
-        element.style.bottom = H - midY + gap + (item.caption ? 12 : 0) + "px";
-      else element.style.top = midY + gap + "px";
+        element.style.bottom = H - edge + (item.caption ? 12 : 0) + "px";
+      else element.style.top = edge + "px";
+    });
+    // Fit the complete block after line wrapping, keeping its edge nearest the track fixed.
+    const fits = textNodes.map(({ element, width }) => {
+      const above = element.style.bottom !== "";
+      const room = above
+        ? H - parseFloat(element.style.bottom) - textTop
+        : textBottom - parseFloat(element.style.top);
+      const scale = clamp(Math.min(
+        room / Math.max(1, element.offsetHeight),
+        width / Math.max(1, element.scrollWidth),
+      ), 0, 1);
+      return { element, above, scale };
+    });
+    fits.forEach(({ element, above, scale }) => {
+      element.style.transformOrigin = above ? "left bottom" : "left top";
+      element.style.scale = scale < 0.999 ? String(scale) : "";
     });
   }
   function requestImage(src) {
@@ -799,12 +816,7 @@
     moveTo(position * limit, false);
     view.focus({ preventScroll: true });
   }
-  const sections = {
-    collection: "Grands Prix",
-    "collection/races": "Grands Prix",
-    "collection/story": "Story",
-    "collection/reference": "Reference",
-  };
+  const collectionRoutes = new Set(["collection", "collection/story"]);
   const acts = [8, 17, 24, 33].map((n, i) => {
     const page = byPage(n);
     const races = pages.filter(p => p.kind === "race" && p.chapter === page.chapter);
@@ -830,7 +842,7 @@
     suspend();
     navigate(hash);
   }
-  function openCollection(route = location.hash.slice(1)) {
+  function openCollection(route = "collection") {
     stop();
     mode = "collection";
     openingVisit = false;
@@ -840,14 +852,12 @@
     $("#lib-resume-label").textContent = saved.position > 0 ? "Continue Reading" : "Start from Barcelona";
     $("#lib-restart").hidden = !(saved.position > 0);
     document.querySelectorAll("#shelves a").forEach(a => {
-      const section = route === "collection/races" ? "collection" : route;
-      if (a.hash === "#" + section) a.setAttribute("aria-current", "page");
+      if (a.getAttribute("href") === "#" + route) a.setAttribute("aria-current", "page");
       else a.removeAttribute("aria-current");
     });
     const shelf = $("#shelf");
     shelf.replaceChildren();
     if (route === "collection/story") storyIndex(shelf);
-    else if (route === "collection/reference") referenceIndex(shelf);
     else raceIndex(shelf);
     const entry = history.state || {};
     const focus = [...library.querySelectorAll("a")].find(a =>
@@ -880,14 +890,14 @@
     link.append(arrow);
     return link;
   }
-  function leadPlate(n, label, href, title = byPage(n).title) {
+  function leadPlate(n, label, href) {
     const page = byPage(n), link = make("a", "lead-plate");
     link.href = href;
     const photo = make("img");
     photo.alt = page.images[0].alt || "";
     photo.src = page.images[0].src;
     const caption = make("div", "plate-caption");
-    caption.append(make("span", "folio", label), make("h2", "", title));
+    caption.append(make("span", "folio", label), make("h2", "", page.title));
     link.append(photo, caption);
     return link;
   }
@@ -899,6 +909,7 @@
     list.append(indexLink(byPage(3).title, "#p3", "Prologue"));
     for (const { page, numeral } of acts)
       list.append(indexLink(page.title, "#p" + page.n, "Act " + numeral));
+    list.append(indexLink("Original book", "spreads.html#p1", pages.length + " pages"), originalPageIndex());
     shelf.append(list);
   }
   function raceIndex(shelf) {
@@ -921,17 +932,7 @@
       shelf.append(section);
     }
   }
-  function referenceIndex(shelf) {
-    shelf.className = "reference-index";
-    shelf.append(leadPlate(3, "Original edition  /  58 pages",
-      "spreads.html#p1", byPage(1).title));
-    const modules = make("div", "reference-rows");
-    for (const [title, file, label] of [
-      ["Engineering notebook", "anatomy.html", "Studies"],
-      ["Team radio", "radio.html", "Voices"],
-      ["Photographic album", "album.html", "Images"],
-      ["Results & standings", "archive.html", "Records"],
-    ]) modules.append(indexLink(title, file, label));
+  function originalPageIndex() {
     const details = make("details", "page-index");
     details.append(make("summary", "", "Original page index"));
     const list = make("ol");
@@ -941,8 +942,7 @@
       list.append(item);
     }
     details.append(list);
-    modules.append(details);
-    shelf.append(modules);
+    return details;
   }
 
   const legacy = {
@@ -975,6 +975,10 @@
     if (rest.open) rest.close();
     if (detail.open) detail.close();
     activeHash = location.hash;
+    if (["#collection/races", "#collection/reference"].includes(activeHash)) {
+      history.replaceState(history.state, "", "#collection");
+      activeHash = location.hash;
+    }
     const h = activeHash.slice(1);
     stop();
     const reference = Object.hasOwn(referencePages, h) ? referencePages[h] :
@@ -992,7 +996,7 @@
       if (replay) window.SeasonCover.start(true);
       return;
     }
-    if (Object.hasOwn(sections, h)) {
+    if (collectionRoutes.has(h)) {
       openCollection(h);
       return;
     }
@@ -1026,7 +1030,7 @@
       showRoute(state.linePosition);
     } else {
       const shelf = state.fromCollection?.slice(1);
-      openCollection(Object.hasOwn(sections, shelf) ? shelf : "collection");
+      openCollection(collectionRoutes.has(shelf) ? shelf : "collection");
     }
     showDetail(n);
   }
@@ -1246,6 +1250,11 @@
     moveTo(pos * limit, false);
   });
   resizeObserver.observe(view);
+  document.fonts.ready.then(() => {
+    if (mode !== "route") return;
+    arrange();
+    requestPaint();
+  });
   const syncLocation = () => {
     if (activeHash !== location.hash) readLocation();
   };

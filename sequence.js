@@ -645,7 +645,7 @@
     "</a>";
   function showCollection(write = true) {
     if (!saved.finished) {
-      location.replace("index.html#collection/reference");
+      location.replace("index.html#collection");
       return;
     }
     remember();

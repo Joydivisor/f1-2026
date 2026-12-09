@@ -106,24 +106,34 @@ button:disabled {
   min-height: 100dvh;
 }
 #stage {
+  --book-nav-height: max(56px, calc(env(safe-area-inset-top) + 48px));
   position: relative;
   overflow: hidden;
   height: 100vh;
   height: 100dvh;
 }
 .scene {
+  --spread-top: clamp(10px, 2.5vh, 28px);
+  --spread-insets: 80px;
   position: absolute;
   inset: 0;
   display: grid;
   place-items: center;
-  padding: clamp(10px, 2.5vh, 28px) 3vw 52px;
+  padding: var(--spread-top) 3vw 52px;
   background: var(--black);
 }
 .plate {
-  width: min(100%, calc((100vh - 80px) * 1.42857));
-  width: min(100%, calc((100dvh - 80px) * 1.42857));
+  width: min(100%, calc((100vh - var(--spread-insets)) * 1.42857));
+  width: min(100%, calc((100dvh - var(--spread-insets)) * 1.42857));
   aspect-ratio: 10/7;
   background: var(--paper);
+}
+/* Reserve a row for the exit when the side margins are too narrow. */
+@media (max-width: calc((100vh - 80px) * 1.42857 + 300px)) {
+  .scene {
+    --spread-top: var(--book-nav-height);
+    --spread-insets: calc(var(--spread-top) + 52px);
+  }
 }
 .plate > svg,
 #inspection svg {
@@ -262,6 +272,20 @@ body[data-view="garage"] #specimen {
   top: max(24px, 5vh);
   border-top: 1px solid #a6a7a7;
   padding-top: 12px;
+  padding-right: max(0px, calc(138px + max(8px, env(safe-area-inset-right)) - 5vw));
+  gap: .65rem;
+}
+@media (max-width: 365px) {
+  .garage-top {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: .2rem;
+    padding-top: 6px;
+  }
+  .garage-top .edition {
+    font-size: .65rem;
+    letter-spacing: .06em;
+  }
 }
 .edition {
   color: #b6b8b7;
@@ -563,7 +587,7 @@ dialog h2 {
 @media (max-width: 760px) and (orientation: portrait), (max-width: 520px) {
   .scene {
     display: block;
-    padding: 0 0 44px;
+    padding: var(--book-nav-height) 0 44px;
   }
   .plate {
     display: none;
