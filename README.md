@@ -10,7 +10,13 @@
 
 > 纪念册依据 Roger Gong 整理的《2026 F1 Season Memory Book》Sequence Edition 制作。
 
-![2026 F1 赛季纪念册首页，背景为夜间驶过亚斯码头赛道的 Red Bull 赛车](docs/season-preview.webp)
+![初版 2026 F1 赛季纪念册首页，背景为夜间驶过亚斯码头赛道的 Red Bull 赛车](docs/season-preview.webp)
+
+## 沿赛车线阅读
+
+[从五盏红灯开始](index.html#start)。选定赛车后，用滚轮、触屏轻扫或方向键从冬测读到收官。点照片可查看原文，Esc 可暂停。五灯入口每次都会重播，书签和读完后解锁的陈列室保存在当前浏览器。系统开启减少动态效果时直接显示封面。
+
+[原册 58 页](spreads.html#p1) · [赛车模型、作者与许可](assets/cars/CREDITS.md) · [阅读字体与许可](assets/fonts/sequence/)
 
 ## 可以怎样探索
 
@@ -80,3 +86,18 @@ In Anatomy, switch a full car between Corner Mode and Straight Mode, scrub the M
 Original software, interface and project documentation are licensed under **GPL-3.0-only**. Third-party materials retain their respective rights and terms. [Read the yearbook](https://joydivisor.github.io/f1-2026/) · [Source notes](https://joydivisor.github.io/f1-2026/archive.html#credits) · [License](LICENSE)
 
 Copyright © 2026 Joydivisor.
+
+## Racing line edition credits
+
+The small photographic impressions on the racing line use the credited photographs already in the [season album](album.html). The Melbourne visor comes from Roger’s page 10. The Monaco balconies and street use Audi frames 10248 and 9187. The Silverstone portrait and Ferrari service detail use pages 20 and 21. The Zandvoort wheel and Monza braking board use Audi frames 15838 and 16909. The closing trophy comes from page 47. Each detail uses a cropped, single-colour treatment with a feathered edge.
+
+Roger Gong created the original English *2026 F1 Season Memory Book — Sequence Edition*. Joydivisor adapted the book for the web. This reading edition builds on the six original commits through `73dc4e1388258a5b4501f6ab852ef3554a0d4188`. [Original web edition](https://joydivisor.github.io/f1-2026/) · [Upstream repository](https://github.com/Joydivisor/f1-2026)
+
+- Race classifications, photographs and radio references are credited in the [archive](archive.html#credits), [photo album](album.html) and [broadcast index](radio.html). Photography includes material from Formula 1 and Audi Revolut F1 Team. Each enlarged photograph retains its source link.
+- The [engineering notebook](anatomy.html) pairs observational drawings and schematics with their reference images and sources. The interactive models are interpretive illustrations.
+- Tomorrow, Space Grotesk and IBM Plex Mono are bundled with their [font licenses](assets/fonts/). The responsive edition also bundles OFL-licensed subsets of Orbitron, Titillium Web, Noto Serif Display and Caveat. The racing-line edition uses the book’s original static Orbitron (800) and Caveat (500) outlines. These Latin web subsets are named Memory Book Display and Memory Book Hand, respectively. Cover lettering comes directly from the first print plate. Their licenses are in [the sequence font directory](assets/fonts/sequence/).
+- Original software, interface and documentation are licensed under [GPL-3.0-only](LICENSE). Photographs, original notebook plates, brand marks and fonts retain their respective rights and terms.
+
+Original website copyright © 2026 Joydivisor.
+
+[Route car designs and licences](assets/cars/CREDITS.md)
