@@ -9,6 +9,7 @@
     const search = menu.querySelector("input");
     const list = menu.querySelector(".event-options");
     const empty = menu.querySelector(".event-empty");
+    const navigation = document.querySelector("#shelves");
     const groups = ["Pre-season testing", "Grands Prix"].map(label => {
       const group = document.createElement("div");
       const heading = document.createElement("p");
@@ -82,20 +83,27 @@
 
     function positionMenu() {
       if (menu.hidden) return;
-      const { top, bottom } = trigger.getBoundingClientRect();
-      const viewportBottom = window.visualViewport ? visualViewport.offsetTop + visualViewport.height : innerHeight;
-      const roomBelow = viewportBottom - bottom - 18;
-      const roomAbove = top - document.querySelector("#shelves").getBoundingClientRect().bottom - 18;
+      const { top, bottom } = field.getBoundingClientRect();
+      const viewport = window.visualViewport;
+      const viewportTop = viewport?.offsetTop ?? 0;
+      const ceiling = Math.max(viewportTop, navigation.getBoundingClientRect().bottom) + 8;
+      const floor = viewportTop + (viewport?.height ?? innerHeight) - 8;
+      const gap = 5;
+      const lowerEdge = Math.max(bottom + gap, ceiling);
+      const upperEdge = Math.min(top - gap, floor);
+      const roomBelow = floor - lowerEdge;
+      const roomAbove = upperEdge - ceiling;
       const above = roomBelow < 290 && roomAbove > roomBelow;
-      const height = Math.min(342, Math.max(92, (above ? roomAbove : roomBelow) - 60));
       menu.toggleAttribute("data-above", above);
-      menu.style.setProperty("--event-list-height", `${height}px`);
+      menu.style.setProperty("--event-menu-offset", `${above ? top - upperEdge : lowerEdge - bottom}px`);
+      menu.style.setProperty("--event-menu-height", `${Math.max(0, above ? roomAbove : roomBelow)}px`);
     }
 
     function openMenu() {
       if (!menu.hidden) return;
       search.value = "";
       menu.hidden = false;
+      menu.scrollTop = 0;
       trigger.setAttribute("aria-expanded", "true");
       search.setAttribute("aria-expanded", "true");
       filter(true);
@@ -159,6 +167,7 @@
     window.addEventListener("resize", positionMenu);
     window.addEventListener("scroll", positionMenu, { passive: true });
     window.visualViewport?.addEventListener("resize", positionMenu);
+    window.visualViewport?.addEventListener("scroll", positionMenu, { passive: true });
     field.querySelector("label").htmlFor = trigger.id;
     picker.hidden = true;
     trigger.hidden = false;

@@ -120,15 +120,20 @@
 .event-menu {
   position: absolute;
   z-index: 4;
-  inset: calc(100% + 5px) 0 auto;
+  inset: calc(100% + var(--event-menu-offset, 5px)) 0 auto;
+  display: flex;
+  flex-direction: column;
+  max-height: var(--event-menu-height, 412px);
+  overflow: auto;
+  overscroll-behavior: contain;
   padding: .55rem;
   border: 1px solid var(--rule);
   background: var(--paper);
   box-shadow: 0 .65rem 1.6rem #29251c1f;
 }
-.event-menu[data-above] { inset: auto 0 calc(100% + 5px); }
-.event-search { width: 100%; }
-.event-options { max-height: var(--event-list-height, 302px); overflow: auto; margin-top: .4rem; }
+.event-menu[data-above] { inset: auto 0 calc(100% + var(--event-menu-offset, 5px)); }
+.event-search { flex: none; width: 100%; }
+.event-options { min-height: 0; max-height: 342px; overflow: auto; overscroll-behavior: contain; margin-top: .4rem; }
 .event-option-group > p {
   padding: .65rem .55rem .25rem;
   color: var(--accent);
