@@ -164,7 +164,8 @@
       score.marks[0],
     );
   }
-  // Foreground plates deliberately interrupt the line. Other plates sit behind it.
+  // The large crossing plates reach farther into the road. Every solid print
+  // sits above the car and line, while the pale photographic impressions sit below.
   const crossings = new Set([
     3, 4, 8, 9, 11, 14, 17, 18, 22, 24, 26, 27, 30, 33, 34, 37, 40, 43, 44, 46,
   ]);
@@ -225,7 +226,7 @@
       });
     }
     const crosses = image && crossings.has(item.page) && item.index === 0;
-    (crosses ? foreground : world).append(element);
+    (image ? foreground : world).append(element);
     const reveals = [...element.querySelectorAll(".word-ink")];
     return {
       item,
@@ -241,13 +242,6 @@
     };
   });
   const textNodes = nodes.filter((node) => node.item.kind === "words");
-  const bands = score.fields.map((field) => {
-    const el = make("div", "field");
-    el.style.backgroundColor = field.paper;
-    if (field === score.fields[0]) el.classList.add("garage-floor");
-    world.prepend(el);
-    return el;
-  });
   const impressions = score.impressions.map(({ x, src, composition }) => {
     const el = make("img", "impression " + composition);
     el.alt = "";
@@ -255,6 +249,55 @@
     world.insertBefore(el, world.querySelector(".item"));
     return { el, x, src };
   });
+  // On these two-dimensional spreads a print at the next bend may sit over
+  // the previous stop. Set its mount once, keeping ink and parking places
+  // clear without moving a print relative to the road as the reader drives.
+  function placePrints() {
+    const clearance = W * (small ? 0.075 : 0.038);
+    const reservations = score.marks.map(mark => {
+      const parking = coordFor(mark);
+      const c = camera.roadPoint(parking + carAnchor(parking));
+      return { station: parking, x: c.x - clearance, y: c.y - clearance,
+        w: 2 * clearance, h: 2 * clearance };
+    });
+    for (const n of textNodes) {
+      const e = n.element;
+      const scale = parseFloat(e.style.scale) || 1;
+      const h = e.offsetHeight * scale;
+      const top = n.mount.y + e.offsetTop + (e.style.bottom ? e.offsetHeight - h : 0);
+      reservations.push({ station: n.station, x: n.mount.x + n.left - 4, y: top - 4,
+        w: n.width * scale + 8, h: h + 8 });
+    }
+    for (const n of nodes.filter(n => n.image)) {
+      const w = n.width, h = n.element.offsetHeight;
+      const x = n.mount.x + n.left, y = n.mount.y + n.element.offsetTop;
+      const nearby = reservations.filter(r => Math.abs(r.station - n.station) < W * 2.4 &&
+        r.x + r.w > x - W * 0.55 && r.x < x + w + W * 0.55 &&
+        r.y + r.h > y - H * 0.32 && r.y < y + h + H * 0.32);
+      const overlap = (dx, dy) => nearby.reduce((total, r) => {
+        const width = Math.max(0, Math.min(x + dx + w, r.x + r.w) - Math.max(x + dx, r.x));
+        const height = Math.max(0, Math.min(y + dy + h, r.y + r.h) - Math.max(y + dy, r.y));
+        return total + width * height / Math.min(r.w * r.h, w * h);
+      }, 0);
+      let best = 6 * overlap(0, 0), moveX = 0, moveY = 0;
+      if (!best) continue;
+      const xs = [0], ys = [0];
+      for (const r of nearby) {
+        xs.push(r.x - x - w - 2, r.x + r.w - x + 2);
+        ys.push(r.y - y - h - 2, r.y + r.h - y + 2);
+      }
+      const top = n.element.offsetTop;
+      for (const dx of xs) for (const dy of ys) {
+        if (Math.abs(dx) > W * 0.55 || Math.abs(dy) > H * 0.32) continue;
+        const crop = Math.max(0, H * 0.065 - top - dy, top + dy + h - H * 0.945) / h;
+        const cost = 6 * overlap(dx, dy) + Math.hypot(dx / W, dy / H) + crop * 2;
+        if (cost < best) { best = cost; moveX = dx; moveY = dy; }
+      }
+      n.element.style.translate = (n.mount.x + moveX) + "px " + (n.mount.y + moveY) + "px";
+      n.inkSample.x += moveX;
+      n.inkSample.y += moveY;
+    }
+  }
   function arrange() {
     W = view.clientWidth;
     H = view.clientHeight;
@@ -264,19 +307,18 @@
     origin = W * (small ? 1.06 : 1.035);
     dock = window.SeasonCover.getDock(W, H);
     mergeX = pixel(score.bends[0].x);
-    limit = Math.max(1, pixel(score.end) - W * 0.5);
+    const storyEnd = Math.max(1, pixel(score.end) - W * 0.5);
+    // A clear run from the last print to the timing line on Hamilton Straight.
+    limit = storyEnd + W * (small ? 1.85 : 1.46);
     factor = small ? 1.28 : 1.62;
     $("#runway").style.height = Math.ceil(limit / factor) + H + "px";
     const dpr = Math.min(devicePixelRatio || 1, 2);
     $("#ink").width = Math.round(W * dpr);
     $("#ink").height = Math.round(H * dpr);
     track.setTransform(dpr, 0, 0, dpr, 0, 0);
-    bands.forEach((el, i) => {
-      const left = i === 0 ? -W : pixel(score.fields[i].x);
-      const right =
-        i === bands.length - 1 ? limit + W * 2 : pixel(score.fields[i + 1].x);
-      el.style.left = left + "px";
-      el.style.width = Math.ceil(right - left + 1) + "px";
+    camera = window.createLapCamera({
+      width: W, height: H, gate: mergeX, finish: limit + carAnchor(limit), dock,
+      entryY: racingY, carAnchor, reduced: motion.matches
     });
     impressions.forEach(({ el, x }) => {
       el.style.left = pixel(x) + "px";
@@ -290,7 +332,9 @@
     nodes.forEach((node) => {
       const { item, element, data } = node;
       if (item.kind === "date") {
-        element.style.left = pixel(item.x) + "px";
+        node.left = pixel(item.x);
+        element.style.left = node.left + "px";
+        node.width = element.offsetWidth;
         return;
       }
       let width = item.size * U;
@@ -306,9 +350,9 @@
         );
       }
       const closingCopy = small && item.style === "end";
-      // Keep the last paragraph readable beside the collection link at the parking point.
+      // Keep the epilogue with its photograph, before the car reaches the flag.
       const left = closingCopy
-          ? Math.max(pixel(item.x), limit + W * 0.05)
+          ? Math.max(pixel(item.x), storyEnd + W * 0.05)
           : pixel(item.x),
         upper = item.lane === "upper";
       if (small && item.kind === "words") {
@@ -385,7 +429,26 @@
       element.style.transformOrigin = above ? "left bottom" : "left top";
       element.style.scale = scale < 0.999 ? String(scale) : "";
     });
+    const marksByPage = new Map(
+      score.marks.map((mark) => [mark.page, pixel(mark.x)]),
+    );
+    for (const node of nodes) {
+      node.station = marksByPage.get(node.item.page) ?? pixel(node.item.x);
+      const mount = camera.mount(node.station);
+      node.mount = mount;
+      node.inkSample = {
+        x: mount.x + node.left + node.width / 2,
+        y: mount.y + node.element.offsetTop + node.element.offsetHeight / 2,
+      };
+      node.element.style.translate = mount.x+"px "+mount.y+"px";
+    }
+    placePrints();
+    for (const imprint of impressions) {
+      const mount = camera.mount(pixel(imprint.x));
+      imprint.el.style.translate = mount.x+"px "+mount.y+"px";
+    }
   }
+
   function requestImage(src) {
     const img = new Image();
     img.decoding = "async";
@@ -410,101 +473,228 @@
     requestPaint();
   }
   const loaded = (i) => i && i.complete && i.naturalWidth;
+  let camera,
+    shot,
+    pullback = 0,
+    arrivalTime = null,
+    arrivalZoom = 0;
+  const caption = $("#lap-caption");
+  const plates = $("#finish-plates");
+  const transport = plates.querySelector(".film-transport");
+  const printCaption = plates.querySelector("figcaption");
+  const prints = [...transport.children];
+  function showFinishPrints() {
+    if (limit - cam < W * 3) {
+      for (const img of prints) {
+        if (!img.hasAttribute("src")) img.src = img.dataset.plate;
+      }
+    }
+    plates.hidden = pullback <= 0.08;
+    if (plates.hidden) return;
+    plates.style.opacity = smooth(clamp((pullback - 0.08) / 0.2, 0, 1));
+    // Pull the contact prints through a single aperture. Distance, not a
+    // timer, sets the film position, so reversing the camera rewinds the reel.
+    const travel = smooth(clamp((pullback - 0.18) / 0.69, 0, 1));
+    transport.style.transform = `translate3d(${-100 * (prints.length - 1) * travel}%,0,0)`;
+    printCaption.style.opacity = smooth(clamp((pullback - 0.86) / 0.14, 0, 1));
+  }
+  function setShot(time, anchor) {
+    const atFlag = cam >= limit - 2 && (finished || frontier > 0.995);
+    if (atFlag) {
+      if (arrivalTime === null) {
+        arrivalTime = time;
+        arrivalZoom = pullback;
+      }
+      const elapsed = clamp((time - arrivalTime - 430) / 5200, 0, 1);
+      pullback = motion.matches ? 1 : mix(arrivalZoom, 1, smooth(elapsed));
+    } else {
+      arrivalTime = null;
+      pullback = motion.matches
+        ? 0
+        : Math.min(pullback, smooth(clamp(1 - (limit - cam) / (W * 0.84), 0, 1)));
+    }
+    shot = camera.frame(cam + anchor, anchor, pullback);
+    return atFlag && pullback < 1;
+  }
   function drawVehicle(anchor) {
     const coverPose = window.SeasonCover.getPose();
     if (!coverPose) return;
     const departure = smooth(clamp(cam / (origin * 0.86), 0, 1));
-    const worldX = cam + anchor;
-    const x = cam === 0 ? coverPose.x : anchor;
-    const y = cam === 0 ? coverPose.y : racingY(worldX);
     const size = mix(
-      coverPose.size,
-      Math.min(W * (small ? 0.19 : 0.102), H * 0.31),
-      departure,
+      mix(
+        coverPose.size,
+        Math.min(W * (small ? 0.19 : 0.102), H * 0.31),
+        departure,
+      ),
+      small ? 15 : 20,
+      pullback,
     );
-    const angle =
-      cam === 0
-        ? coverPose.angle
-        : Math.atan2(racingY(worldX + 2) - racingY(worldX - 2), 4);
+    const x = cam === 0 ? coverPose.x : shot.ax;
+    const y = cam === 0 ? coverPose.y : shot.ay;
+    const angle = cam === 0 ? coverPose.angle : shot.bearing(cam + anchor);
     machine.style.visibility =
       coverPose.alpha || departure ? "visible" : "hidden";
     machine.style.opacity = String(mix(coverPose.alpha, 1, departure));
     machine.style.width = size + "px";
-    machine.style.transform =
-      "translate(" +
-      x +
-      "px," +
-      y +
-      "px) translate(-50%,-50%) rotate(" +
-      angle +
-      "rad)";
+    machine.style.transform = `translate(${x}px,${y}px) translate(-50%,-50%) rotate(${angle}rad)`;
     if (lastPose === selected || !loaded(assets)) return;
     carContext.clearRect(0, 0, 800, 470);
     carContext.drawImage(assets, 0, 0, 800, 470);
     lastPose = selected;
   }
-  function paintTrack(anchor) {
+  function paintPaper() {
+    const runIn = smooth(clamp(1 - (limit - cam) / (W * 0.93), 0, 1));
+    if (runIn || pullback) {
+      const field = score.fields.at(-1);
+      const tone = 0.17 * runIn + 0.83 * smooth(pullback);
+      const base = parseInt(field.paper.slice(1), 16);
+      const red = [174, 18, 34];
+      const rgb = red.map((channel, i) => Math.round(mix((base >> (16 - 8 * i)) & 255, channel, tone)));
+      view.style.background = `rgb(${rgb.join(",")})`;
+      document.documentElement.style.setProperty("--run-in-paper", view.style.backgroundColor);
+      return () => field;
+    }
+    document.documentElement.style.removeProperty("--run-in-paper");
+    const margin = W*(small ? .045 : .15);
+    const readingPosition = cam+margin;
+    const nextIndex = score.fields.findIndex(f => pixel(f.x)>readingPosition);
+    const current = score.fields[nextIndex<0 ? score.fields.length-1 : Math.max(0,nextIndex-1)];
+    const next = score.fields[nextIndex];
+    const gap = next ? pixel(next.x)-readingPosition : Infinity;
+    const transitionLength = W*.56;
+    if (gap>=transitionLength || !next || current===next) {
+      view.style.background=current.paper;
+      return () => current;
+    }
+    // The edge of a new paper stock crosses the view on the approach to its
+    // first spread. Its normal is fixed to the track at that chapter boundary.
+    const angle=camera.directionAt(pixel(next.x)+carAnchor(cam)-margin);
+    const xAxis=Math.cos(angle),yAxis=Math.sin(angle);
+    const breadth=Math.abs(W*xAxis)+Math.abs(H*yAxis);
+    const cutoff=smooth(gap/transitionLength);
+    const stop=(cutoff*100).toFixed(3)+"%";
+    view.style.background=`linear-gradient(${90+angle*180/Math.PI}deg,${current.paper} ${stop},${next.paper} ${stop})`;
+    return (x,y) => .5+((x-W/2)*xAxis+(y-H/2)*yAxis)/breadth < cutoff ? current : next;
+  }
+  function paintTrack() {
+    const { distance, zoom, at, path, reveal } = shot;
     track.clearRect(0, 0, W, H);
-    const begin = cam,
-      end = cam + W,
-      carX = cam + anchor;
-    function stroke(a, b, field, past) {
+    const radius = (Math.hypot(W, H) * 1.5) / zoom;
+    const begin = reveal
+      ? camera.gate
+      : Math.max(camera.dock.x, distance - radius);
+    const end = reveal
+      ? camera.finish
+      : Math.min(camera.finish, distance + radius);
+    track.lineCap = "round";
+    track.lineJoin = "round";
+    const arrivalInk = smooth(clamp(cam / (W * 0.09), 0, 1));
+    if (reveal > 0) {
+      track.globalAlpha = 0.26 * reveal;
+      track.lineWidth = 4.5;
+      track.strokeStyle = "#f67b70";
+      path(track, begin, end);
+    }
+    function stroke(a, b, ink, past) {
       if (b <= a) return;
-      track.beginPath();
-      track.moveTo(a - cam, racingY(a));
-      for (let x = a + 5; x < b; x += 5) track.lineTo(x - cam, racingY(x));
-      track.lineTo(b - cam, racingY(b));
-      track.strokeStyle = past ? field.accent : field.ink;
-      track.globalAlpha =
-        (past ? 0.84 : 0.42) * smooth(clamp(cam / (W * 0.07), 0, 1));
-      track.lineWidth = past ? 1.35 : 1;
+      track.strokeStyle = ink;
+      track.globalAlpha = arrivalInk * (past ? 0.88 : 0.43);
+      track.lineWidth = past ? 1.55 + reveal * 0.65 : 1.05;
       track.setLineDash(past ? [] : [2, 5]);
       track.lineDashOffset = -(a % 7);
-      track.stroke();
+      path(track, a, b);
     }
-    score.fields.forEach((f, i) => {
-      const a = Math.max(begin, dock.x, i ? pixel(f.x) : -W),
-        b = Math.min(
+    if (reveal) {
+      const tint = smooth(clamp(reveal / 0.8, 0, 1));
+      const ink = `rgb(255,${Math.round(mix(142, 232, tint))},${Math.round(mix(126, 214, tint))})`;
+      stroke(begin, end, ink, true);
+    }
+    else
+      score.fields.forEach((f, i) => {
+        const a = Math.max(begin, i ? pixel(f.x) : begin);
+        const b = Math.min(
           end,
           i + 1 < score.fields.length ? pixel(score.fields[i + 1].x) : end,
         );
-      stroke(a, Math.min(carX, b), f, true);
-      stroke(Math.max(a, carX), b, f, false);
-    });
+        stroke(a, Math.min(distance, b), f.accent, true);
+        stroke(Math.max(a, distance), b, f.ink, false);
+      });
     track.setLineDash([]);
-    for (const kerb of score.kerbs) {
-      const apex = pixel(kerb.x);
-      if (apex < begin - U * 0.19 || apex > end + U * 0.19) continue;
-      const field = fieldAt(kerb.x);
-      const exit = kerb.style === "exit",
-        clip = kerb.style === "clip";
-      const blocks = clip ? 5 : exit ? 7 : 9;
-      const step = U * (clip ? 0.022 : exit ? 0.032 : 0.026);
-      const edge = small ? 7 : 10;
-      for (let j = 0; j < blocks; j++) {
-        const pos = j / (blocks - 1);
-        const x = apex + (j - (blocks - 1) / 2) * step;
-        const width = step * (exit ? 0.84 : clip ? 0.64 : 0.7);
-        const endX = x + width;
-        const slope = (roadY(endX) - roadY(x)) / width;
-        const scale = kerb.side / Math.hypot(1, slope);
-        const offset =
-          edge *
-          (exit ? 1.08 - 0.4 * pos : 0.79 + 0.21 * Math.sin(Math.PI * pos));
-        // Offset along the local normal; each painted block banks with the line.
-        const dx = -slope * scale * offset,
-          dy = scale * offset;
-        track.beginPath();
-        track.moveTo(x - cam + dx, roadY(x) + dy);
-        track.lineTo(endX - cam + dx, roadY(endX) + dy);
-        track.lineWidth = (small ? 2.4 : 3.4) * (exit ? 1.17 - 0.54 * pos : 1);
-        track.globalAlpha = j % 2 ? 0.69 : 0.38;
-        track.strokeStyle = j % 2 ? field.accent : field.ink;
-        track.stroke();
+    // Both edges follow the same local normal at every block boundary.
+    // The stripe changes sides with the signed curvature, including at chicanes.
+    if (reveal < 0.72) {
+      track.lineCap = "butt";
+      for (const kerb of camera.kerbs) {
+        if (kerb.end < begin || kerb.start > end) continue;
+        const step = (kerb.end - kerb.start) / kerb.blocks;
+        const ink = fieldAt(((kerb.start + kerb.end) / 2 - origin) / U);
+        const offset = (small ? 9 : 13) * zoom * kerb.side;
+        const edge = (d) => {
+          const point = at(d);
+          const angle = shot.bearing(d);
+          return [point.x - Math.sin(angle) * offset, point.y + Math.cos(angle) * offset];
+        };
+        for (let i = 0; i < kerb.blocks; i++) {
+          const d = kerb.start + i * step;
+          track.beginPath();
+          track.moveTo(...edge(d));
+          track.lineTo(...edge(d + step * 0.48));
+          track.lineTo(...edge(d + step * 0.96));
+          track.lineWidth = (small ? 3.2 : 4) * zoom;
+          track.strokeStyle = i % 2 ? ink.accent : ink.ink;
+          track.globalAlpha = (i % 2 ? 0.85 : 0.47) * (1 - reveal);
+          track.stroke();
+        }
       }
+      track.lineCap = "round";
+    }
+    // The flag line is visible before the camera pulls away.
+    if (!reveal && end >= camera.finish) {
+      const p = at(camera.finish);
+      track.save();
+      track.translate(p.x, p.y);
+      track.rotate(shot.bearing(camera.finish));
+      for (let row = 0; row < 8; row++) {
+        for (let col = 0; col < 2; col++) {
+          track.fillStyle = (row + col) % 2 ? "#f1e6d8" : "#26242b";
+          track.globalAlpha = 0.82;
+          track.fillRect((col - 1) * 3, (row - 4) * 3, 3, 3);
+        }
+      }
+      track.restore();
+    }
+    if (reveal > 0.58) {
+      track.globalAlpha = smooth(clamp((reveal - 0.58) / 0.42, 0, 1));
+      track.strokeStyle = "#f5ede3";
+      track.lineWidth = 1.5;
+      for (const t of [0.19, 0.66]) {
+        const d = camera.gate + t * (camera.finish - camera.gate),
+          p = at(d);
+        track.save();
+        track.translate(p.x, p.y);
+        track.rotate(shot.bearing(d));
+        track.beginPath();
+        track.moveTo(-5, -3);
+        track.lineTo(1, 0);
+        track.lineTo(-5, 3);
+        track.stroke();
+        track.restore();
+      }
+      const p = at(camera.finish);
+      track.save();
+      track.translate(p.x, p.y);
+      track.rotate(shot.bearing(camera.finish));
+      track.beginPath();
+      track.moveTo(0, -10);
+      track.lineTo(0, 10);
+      track.stroke();
+      track.restore();
+      track.globalAlpha = smooth(clamp((reveal - 0.88) / 0.12, 0, 1));
+      track.fillStyle = "#e3d9ce";
+      track.font = "12px system-ui,sans-serif";
+      track.fillText("Hamilton Straight", p.x + 8, p.y - 12);
     }
     track.globalAlpha = 1;
-    track.setLineDash([]);
   }
   function paint(time) {
     raf = 0;
@@ -525,39 +715,62 @@
     lastFrame = time;
     cam = clamp(window.scrollY * factor, 0, limit);
     if (openingVisit && cam > 1) leaveOpening();
-    const field = fieldAt((cam + W * 0.15 - origin) / U);
+    recordTravel(cam);
+    const anchor = carAnchor();
+    const animatingFinish = setShot(time, anchor);
+    const inkAt = paintPaper();
+    const field = pullback
+      ? score.fields.at(-1)
+      : inkAt(W * 0.15, H * 0.94);
     if (field !== controlField) {
       controlField = field;
       trackControls.style.color = field.ink;
       trackControls.style.setProperty("--track-paper", field.paper);
-      mast.style.setProperty("--brand-ink", field.ink);
     }
-    const rightInk = fieldAt((cam + W * 0.93 - origin) / U).ink;
+    mast.style.setProperty(
+      "--brand-ink",
+      pullback ? field.ink : inkAt(W * 0.12, H * 0.04).ink,
+    );
+    const rightInk = pullback
+      ? field.ink
+      : inkAt(W * 0.93, H * 0.04).ink;
     if (rightInk !== mastInk) {
       mastInk = rightInk;
       mast.style.setProperty("--mast-ink", rightInk);
     }
-    const anchor = carAnchor();
-    world.style.transform = "translate3d(" + -cam + "px,0,0)";
-    foreground.style.transform = world.style.transform;
+    const sceneAlpha = 1 - smooth(clamp(pullback / 0.62, 0, 1));
+    world.style.opacity = foreground.style.opacity = String(sceneAlpha);
+    foreground.inert = world.inert = sceneAlpha < 0.05;
     pit.style.transform = "translate3d(" + -cam + "px,0,0)";
     window.SeasonCover.setVisible(cam < W && library.hidden);
     view.classList.toggle("on-cover", cam < W * 0.61);
     pit.inert = cam > W * 0.47;
     pit.style.visibility = cam > W + 8 ? "hidden" : "visible";
-    const visibleLeft = cam - W * 0.85,
-      visibleRight = cam + W * 1.9;
+    const visibleLeft = cam - W * 1.1,
+      visibleRight = cam + W * 2.1;
+    world.style.transform = foreground.style.transform = shot.cssMatrix;
     for (const { el, x, src } of impressions) {
       const distance = Math.abs(pixel(x) - cam);
-      if (distance < W * 1.8 && !el.hasAttribute("src")) el.src = src;
-      else if (distance > W * 4 && el.hasAttribute("src"))
+      el.style.visibility = distance < W * 2.1 ? "" : "hidden";
+      if (distance < W * 2.1) {
+        if (!el.hasAttribute("src")) el.src = src;
+      } else if (distance > W * 4 && el.hasAttribute("src"))
         el.removeAttribute("src");
     }
     nodes.forEach((n) => {
-      if (n.left + n.width > visibleLeft && n.left < visibleRight) {
-        const reveal = motion.matches
-          ? 1
-          : clamp((cam + 0.99 * W - n.left) / (0.61 * W), 0, 1);
+      const nearby =
+        n.left + n.width > visibleLeft &&
+        n.left < visibleRight &&
+        sceneAlpha > 0.001;
+      n.element.style.visibility = nearby ? "" : "hidden";
+      if (nearby) {
+        const centre = shot.project(n.inkSample);
+        const stock = inkAt(centre.x, centre.y);
+        if (stock !== n.inkStock) {
+          n.element.style.color = stock.ink;
+          n.element.style.setProperty("--accent", stock.accent);
+          n.inkStock = stock;
+        }
         if (n.heading) {
           // At rest, a word sits at its printed position. Reversing the camera
           // retraces exactly the same entrance, including the order of its masks.
@@ -574,10 +787,8 @@
               : "";
             n.reveals.forEach((word, i) => {
               const delay =
-                ((chapter ? 0.38 : 0.3) * i) /
-                Math.max(1, n.reveals.length - 1);
-              const rest =
-                1 - smooth(clamp((phase - delay) / (1 - delay), 0, 1));
+                ((chapter ? 0.38 : 0.3) * i) / Math.max(1, n.reveals.length - 1);
+              const rest = 1 - smooth(clamp((phase - delay) / (1 - delay), 0, 1));
               const dx = chapter ? (i % 2 ? 0.65 : -0.46) * rest : -0.35 * rest;
               const dy =
                 (n.item.lane === "lower" && !chapter ? -0.75 : 1.04) * rest;
@@ -596,11 +807,6 @@
             n.lastTitlePhase = phase;
           }
         }
-        if (n.image) {
-          const shift = (1 - smooth(reveal)) * (small ? 7 : 12);
-          n.element.style.translate =
-            "0 " + (n.item.lane === "upper" ? -shift : shift) + "px";
-        }
       }
       if (!n.image) return;
       if (n.left + n.width > visibleLeft && n.left < visibleRight) {
@@ -615,10 +821,12 @@
         n.image.removeAttribute("src");
       }
     });
-    paintTrack(anchor);
+    paintTrack();
     drawVehicle(anchor);
+    showFinishPrints();
     current = currentMark();
-    const where = cam < W * 0.54 ? "Personal edition" : current.name;
+    const where = pullback > .85 ? "Silverstone · British Grand Prix" :
+      cam < W * 0.54 ? "Personal edition" : current.name;
     if (where !== lastActive) {
       $("#location").textContent = where;
       $("#status").textContent = where;
@@ -627,13 +835,16 @@
       lastActive = where;
     }
     // A deep link or End key can visit the finish without completing the first drive.
-    recordTravel(cam);
     pendingLanding = false;
-    ending.hidden = cam < limit - 14;
+    const qualified = finished || frontier > 0.995;
+    caption.hidden = pullback < 0.55;
+    caption.style.opacity = String(smooth(clamp((pullback - 0.55) / 0.45, 0, 1)));
+    view.classList.toggle("lap-revealed", pullback > 0.85);
+    ending.hidden = cam < limit - 2 || (qualified && pullback < 0.995);
     ending.style.color = score.fields.at(-1).ink;
     if (!ending.hidden) {
-      ending.style.top = roadY(cam + W * 0.72) + "px";
-      ending.style.backgroundColor = score.fields.at(-1).paper;
+      ending.style.top = qualified ? "" : roadY(cam + W * 0.72) + "px";
+      ending.style.backgroundColor = qualified ? "transparent" : score.fields.at(-1).paper;
     }
     const finishLabel =
       finished || frontier > 0.995
@@ -643,7 +854,7 @@
       ending.firstChild.textContent = finishLabel + " ";
     lastPosition = cam / limit;
     writeSoon();
-    if (goingTo !== null) requestPaint();
+    if (goingTo !== null || animatingFinish) requestPaint();
   }
   function requestPaint() {
     if (!raf && mode === "route") raf = requestAnimationFrame(paint);
@@ -1358,6 +1569,7 @@
   motion.addEventListener("change", () => {
     stop();
     selectCar(selected);
+    if(mode==="route") arrange();
   });
   addEventListener("season-cover-pose", () => {
     if (mode === "route" && W && cam < 1) drawVehicle(carAnchor());

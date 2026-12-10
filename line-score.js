@@ -403,45 +403,26 @@ window.RacingScore = (() => {
     height: heights[m.page] ?? 0.53,
   }));
   const corners = [
-    // Page, distance from the passage, apex height, kerb side.
-    [3, 0.93, 0.49, -1],
-    [4, 0.55, 0.62, 1],
-    [8, 0.82, 0.57, 1],
-    [14, 0.88, 0.45, -1],
-    [17, 0.96, 0.57, 1],
-    [22, 0.83, 0.45, -1],
-    [24, 0.91, 0.43, -1],
-    [28, 0.98, 0.47, -1],
-    [33, 0.86, 0.53, 1],
-    [34, 1.27, 0.51, -1],
-    [40, 0.9, 0.56, 1],
-    [43, 0.88, 0.56, 1],
-    [44, 0.81, 0.49, -1],
-  ].map(([page, distance, height, side]) => ({
+    // Page, distance from the passage, height of the editorial layout.
+    [3, 0.93, 0.49],
+    [4, 0.55, 0.62],
+    [8, 0.82, 0.57],
+    [14, 0.88, 0.45],
+    [17, 0.96, 0.57],
+    [22, 0.83, 0.45],
+    [24, 0.91, 0.43],
+    [28, 0.98, 0.47],
+    [33, 0.86, 0.53],
+    [34, 1.27, 0.51],
+    [40, 0.9, 0.56],
+    [43, 0.88, 0.56],
+    [44, 0.81, 0.49],
+  ].map(([page, distance, height]) => ({
     x: marks.find((m) => m.page === page).x + distance,
     height,
-    side,
   }));
   bends.push(...corners);
   bends.sort((a, b) => a.x - b.x);
-  // The extra kerbs dress turning points already used by the vehicle and the page layout.
-  const kerbs = corners.map(({ x, side }) => ({ x, side, style: "stripe" }));
-  for (const [page, style] of [
-    [6, "clip"],
-    [11, "exit"],
-    [16, "clip"],
-    [19, "exit"],
-    [27, "clip"],
-    [31, "exit"],
-    [35, "clip"],
-    [38, "exit"],
-    [46, "clip"],
-  ]) {
-    const x = marks.find((m) => m.page === page).x + 0.25;
-    const index = bends.findIndex((bend) => bend.x === x);
-    const side = Math.sign(bends[index].height - bends[index - 1].height);
-    kerbs.push({ x, side, style });
-  }
   // Photographic counterpoints from the event albums. Offsets are in the same units
   // as the passage marks; the original foreground plates keep their own timing.
   const impressions = [
@@ -479,5 +460,5 @@ window.RacingScore = (() => {
     src: "assets/photos/" + file + ".webp",
     composition,
   }));
-  return { marks, items, fields, end, bends, kerbs, impressions };
+  return { marks, items, fields, end, bends, impressions };
 })();

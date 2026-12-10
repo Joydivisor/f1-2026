@@ -104,3 +104,9 @@ Roger Gong created the original English *2026 F1 Season Memory Book — Sequence
 Original website copyright © 2026 Joydivisor.
 
 [Route car designs and licences](assets/cars/CREDITS.md)
+
+### The closing lap
+
+The continuous reading line follows the clockwise Silverstone GP layout. Its schematic timing gate lies on Hamilton Straight between Club and Abbey. The final pullback uses the same projected centreline and car as the close-up reading view. The sequence preserves the illustrated book's chronology.
+
+Geometry adapted from [Tomislav Bacinger’s Silverstone GeoJSON](https://github.com/bacinger/f1-circuits/blob/fda4a2f74728fa033c81ba8d3b628966a4a095d2/circuits/gb-1948.geojson), under the [MIT licence](assets/circuit/LICENSE.txt). Coordinates are projected onto a local east/north plane, reordered at the modern pit straight, and rounded slightly at survey vertices for the camera. This is a circuit diagram, not recorded racing telemetry. [Circuit statistics](https://www.formula1.com/en/latest/article/circuit-guide-everything-you-need-to-know-about-silverstone-2026.5Sl0O8g393enBWVIkjRzOr) · [British GP classification](https://www.formula1.com/en/results/2026/races/1289/united-kingdom/race-result).

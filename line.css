@@ -1098,3 +1098,76 @@ dialog h2,
     font-size: clamp(45px, 13vw, 72px);
   }
 }
+
+/* The last four contact prints travel through one aperture. The last print
+   holds its complete book proportions beside the surveyed lap. */
+#finish-plates {
+  position: absolute;
+  pointer-events: none;
+  z-index: 3;
+  margin: 0;
+  left: 56%; top: 50%;
+  transform: translateY(-50%);
+  width: 39%;
+  color: #fff4e9;
+}
+.film-gate { width: 100%; overflow: hidden; }
+.film-transport { display: flex; width: 100%; align-items: center; }
+.film-transport img {
+  flex: 0 0 100%;
+  width: 100%;
+  min-width: 0;
+  aspect-ratio: 2480 / 1190;
+  object-fit: contain;
+}
+#finish-plates figcaption {
+  display: flex; justify-content: space-between; align-items: baseline; gap: .5rem;
+  margin-top: .65rem; padding-top: .55rem; border-top: 1px solid #fff1da55;
+  font: italic clamp(16px,1.5vw,26px)/1.22 NotoDisplay,serif;
+}
+#finish-plates figcaption span {
+  font: normal clamp(11px,.94vw,17px)/1.28 Titillium,Arial,sans-serif;
+}
+#lap-caption {
+  position: absolute; z-index: 3; pointer-events: none;
+  left: 6%; top: 59%; width: 47%; color: #fff4e9;
+}
+#lap-caption .eyebrow { color: #f2c9c5; font-size: 12px; letter-spacing: .1em; }
+#lap-name {
+  font: 800 clamp(32px,4.65vw,84px)/1.09 "Memory Book Display",sans-serif;
+  margin: .15em 0 .12em;
+}
+#lap-name span, .lap-drivers b { color: #fad3c5; }
+.lap-distance { font: italic clamp(16px,1.5vw,26px)/1.32 NotoDisplay,serif; }
+.lap-distance i { opacity: .55; margin: 0 .24em; }
+.lap-result { margin: .9em 0 .2em; font-size: clamp(14px,1.12vw,20px); }
+.lap-drivers { font-size: clamp(14px,1.1vw,19px); }
+.lap-drivers b { font-size: .8em; margin-right: .16em; }
+.lap-drivers b:not(:first-child) { margin-left: .8em; }
+#view.lap-revealed #ending {
+  top: auto; bottom: 6%; left: auto; right: 5%;
+  transform: none; padding: .4em 0; border-bottom: 1px solid #efc7bb;
+}
+#view.lap-revealed #track-controls, #view.lap-revealed #shortcut { visibility: hidden; }
+:root:has(#runway:not([hidden])) { background-color: var(--run-in-paper, #e6e7e2); }
+@media (max-width: 649px) {
+  #finish-plates { left: 8%; width: 84%; top: 46.5%; }
+  #lap-caption { top: 65%; left: 8%; width: 84%; }
+  #lap-name { font-size: clamp(26px,8.5vw,54px); }
+  #view.lap-revealed #ending { right: 8%; bottom: 4%; }
+  #finish-plates figcaption { margin-top: .32rem; padding-top: .32rem; }
+  .lap-result { margin: .65em 0 .12em; }
+}
+@media (max-width: 649px) and (max-height: 690px) {
+  #finish-plates { width: 68%; left: 16%; top: 47%; }
+  #lap-caption { top: 64%; }
+  #lap-caption .eyebrow { font-size: 10px; }
+  .lap-result { margin-top: .3em; }
+}
+@media (max-height: 540px) and (min-aspect-ratio: 1/1) {
+  #lap-caption { top: 55%; }
+  #lap-name { font-size: clamp(23px,3.7vw,39px); }
+  .lap-result { margin: .24em 0 .08em; }
+  #view.lap-revealed #ending { bottom: 4%; }
+}
+#world, #foreground { transform-origin: 0 0; }
