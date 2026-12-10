@@ -241,13 +241,7 @@
     };
   });
   const textNodes = nodes.filter((node) => node.item.kind === "words");
-  const bands = score.fields.map((field) => {
-    const el = make("div", "field");
-    el.style.backgroundColor = field.paper;
-    if (field === score.fields[0]) el.classList.add("garage-floor");
-    world.prepend(el);
-    return el;
-  });
+  const actTitles = textNodes.filter(node => node.item.style === "act");
   const impressions = score.impressions.map(({ x, src, composition }) => {
     const el = make("img", "impression " + composition);
     el.alt = "";
@@ -271,12 +265,9 @@
     $("#ink").width = Math.round(W * dpr);
     $("#ink").height = Math.round(H * dpr);
     track.setTransform(dpr, 0, 0, dpr, 0, 0);
-    bands.forEach((el, i) => {
-      const left = i === 0 ? -W : pixel(score.fields[i].x);
-      const right =
-        i === bands.length - 1 ? limit + W * 2 : pixel(score.fields[i + 1].x);
-      el.style.left = left + "px";
-      el.style.width = Math.ceil(right - left + 1) + "px";
+    camera = window.createLapCamera({
+      width: W, height: H, gate: mergeX, finish: limit + carAnchor(limit), dock,
+      entryY: racingY, reduced: motion.matches
     });
     impressions.forEach(({ el, x }) => {
       el.style.left = pixel(x) + "px";
@@ -290,7 +281,9 @@
     nodes.forEach((node) => {
       const { item, element, data } = node;
       if (item.kind === "date") {
-        element.style.left = pixel(item.x) + "px";
+        node.left = pixel(item.x);
+        element.style.left = node.left + "px";
+        node.width = element.offsetWidth;
         return;
       }
       let width = item.size * U;
@@ -385,6 +378,37 @@
       element.style.transformOrigin = above ? "left bottom" : "left top";
       element.style.scale = scale < 0.999 ? String(scale) : "";
     });
+    const marksByPage = new Map(
+      score.marks.map((mark) => [mark.page, pixel(mark.x)]),
+    );
+    for (const node of nodes) {
+      node.station = marksByPage.get(node.item.page) ?? pixel(node.item.x);
+      node.height = node.element.offsetHeight;
+      node.midY = node.element.offsetTop + node.height / 2;
+      if (node.item.style === "act") {
+        const scale = parseFloat(node.element.style.scale) || 1;
+        const heading = node.heading;
+        const above = node.element.style.bottom !== "";
+        const top =
+          node.element.offsetTop +
+          (above ? node.element.offsetHeight * (1 - scale) : 0);
+        node.titleBand = {
+          top: top + heading.offsetTop * scale,
+          height: heading.offsetHeight * scale,
+          width:
+            Math.max(
+              ...[...heading.querySelectorAll(".word-mask")].map(
+                (el) => el.offsetLeft + el.offsetWidth,
+              ),
+            ) * scale,
+        };
+      }
+    }
+    for (const imprint of impressions) {
+      const style = getComputedStyle(imprint.el);
+      imprint.offsetX = parseFloat(style.marginLeft) || 0;
+      imprint.midY = parseFloat(style.top) || H / 2;
+    }
   }
   function requestImage(src) {
     const img = new Image();
@@ -410,101 +434,179 @@
     requestPaint();
   }
   const loaded = (i) => i && i.complete && i.naturalWidth;
+  let camera,
+    shot,
+    pullback = 0,
+    arrivalTime = null,
+    arrivalZoom = 0;
+  const caption = $("#lap-caption");
+  function setShot(time, anchor) {
+    const atFlag = cam >= limit - 2 && (finished || frontier > 0.995);
+    if (atFlag) {
+      if (arrivalTime === null) {
+        arrivalTime = time;
+        arrivalZoom = pullback;
+      }
+      const elapsed = clamp((time - arrivalTime - 500) / 2300, 0, 1);
+      pullback = motion.matches ? 1 : mix(arrivalZoom, 1, smooth(elapsed));
+    } else {
+      arrivalTime = null;
+      pullback = motion.matches
+        ? 0
+        : Math.min(pullback, smooth(clamp(1 - (limit - cam) / (W * 0.84), 0, 1)));
+    }
+    shot = camera.frame(cam + anchor, anchor, pullback);
+    return atFlag && pullback < 1;
+  }
   function drawVehicle(anchor) {
     const coverPose = window.SeasonCover.getPose();
     if (!coverPose) return;
     const departure = smooth(clamp(cam / (origin * 0.86), 0, 1));
-    const worldX = cam + anchor;
-    const x = cam === 0 ? coverPose.x : anchor;
-    const y = cam === 0 ? coverPose.y : racingY(worldX);
     const size = mix(
-      coverPose.size,
-      Math.min(W * (small ? 0.19 : 0.102), H * 0.31),
-      departure,
+      mix(
+        coverPose.size,
+        Math.min(W * (small ? 0.19 : 0.102), H * 0.31),
+        departure,
+      ),
+      small ? 15 : 20,
+      pullback,
     );
-    const angle =
-      cam === 0
-        ? coverPose.angle
-        : Math.atan2(racingY(worldX + 2) - racingY(worldX - 2), 4);
+    const x = cam === 0 ? coverPose.x : shot.ax;
+    const y = cam === 0 ? coverPose.y : shot.ay;
+    const angle = cam === 0 ? coverPose.angle : shot.bearing(cam + anchor);
     machine.style.visibility =
       coverPose.alpha || departure ? "visible" : "hidden";
     machine.style.opacity = String(mix(coverPose.alpha, 1, departure));
     machine.style.width = size + "px";
-    machine.style.transform =
-      "translate(" +
-      x +
-      "px," +
-      y +
-      "px) translate(-50%,-50%) rotate(" +
-      angle +
-      "rad)";
+    machine.style.transform = `translate(${x}px,${y}px) translate(-50%,-50%) rotate(${angle}rad)`;
     if (lastPose === selected || !loaded(assets)) return;
     carContext.clearRect(0, 0, 800, 470);
     carContext.drawImage(assets, 0, 0, 800, 470);
     lastPose = selected;
   }
-  function paintTrack(anchor) {
+  function paintPaper() {
+    const centre = shot.distanceAt(W / 2, H / 2);
+    const breadth = Math.abs(W * shot.cs) + Math.abs(H * shot.sn);
+    const low = centre - breadth / 2,
+      high = centre + breadth / 2;
+    const inkAt = (d) => fieldAt((d - origin) / U);
+    let paper = inkAt(low).paper;
+    if (pullback > 0) {
+      view.style.background = score.fields.at(-1).paper;
+    } else {
+      const stops = [];
+      for (const f of score.fields) {
+        const d = pixel(f.x);
+        if (d <= low || d >= high) continue;
+        const edge = (((d - low) / breadth) * 100).toFixed(2) + "%";
+        stops.push(paper + " " + edge, f.paper + " " + edge);
+        paper = f.paper;
+      }
+      view.style.background = stops.length
+        ? "linear-gradient(" +
+          (90 + (Math.atan2(shot.sn, shot.cs) * 180) / Math.PI) +
+          "deg," +
+          stops.join(",") +
+          ")"
+        : paper;
+    }
+    return inkAt;
+  }
+  function paintTrack() {
+    const { distance, zoom, at, path, reveal } = shot;
     track.clearRect(0, 0, W, H);
-    const begin = cam,
-      end = cam + W,
-      carX = cam + anchor;
-    function stroke(a, b, field, past) {
+    const radius = (Math.hypot(W, H) * 1.5) / zoom;
+    const begin = reveal
+      ? camera.gate
+      : Math.max(camera.dock.x, distance - radius);
+    const end = reveal
+      ? camera.finish
+      : Math.min(camera.finish, distance + radius);
+    track.lineCap = "round";
+    track.lineJoin = "round";
+    const arrivalInk = smooth(clamp(cam / (W * 0.09), 0, 1));
+    if (reveal > 0) {
+      track.globalAlpha = 0.26 * reveal;
+      track.lineWidth = 4.5;
+      track.strokeStyle = "#f67b70";
+      path(track, begin, end);
+    }
+    function stroke(a, b, ink, past) {
       if (b <= a) return;
-      track.beginPath();
-      track.moveTo(a - cam, racingY(a));
-      for (let x = a + 5; x < b; x += 5) track.lineTo(x - cam, racingY(x));
-      track.lineTo(b - cam, racingY(b));
-      track.strokeStyle = past ? field.accent : field.ink;
-      track.globalAlpha =
-        (past ? 0.84 : 0.42) * smooth(clamp(cam / (W * 0.07), 0, 1));
-      track.lineWidth = past ? 1.35 : 1;
+      track.strokeStyle = ink;
+      track.globalAlpha = arrivalInk * (past ? 0.88 : 0.43);
+      track.lineWidth = past ? 1.55 + reveal * 0.65 : 1.05;
       track.setLineDash(past ? [] : [2, 5]);
       track.lineDashOffset = -(a % 7);
-      track.stroke();
+      path(track, a, b);
     }
-    score.fields.forEach((f, i) => {
-      const a = Math.max(begin, dock.x, i ? pixel(f.x) : -W),
-        b = Math.min(
+    if (reveal) stroke(begin, end, "#ff8e7e", true);
+    else
+      score.fields.forEach((f, i) => {
+        const a = Math.max(begin, i ? pixel(f.x) : begin);
+        const b = Math.min(
           end,
           i + 1 < score.fields.length ? pixel(score.fields[i + 1].x) : end,
         );
-      stroke(a, Math.min(carX, b), f, true);
-      stroke(Math.max(a, carX), b, f, false);
-    });
+        stroke(a, Math.min(distance, b), f.accent, true);
+        stroke(Math.max(a, distance), b, f.ink, false);
+      });
     track.setLineDash([]);
-    for (const kerb of score.kerbs) {
-      const apex = pixel(kerb.x);
-      if (apex < begin - U * 0.19 || apex > end + U * 0.19) continue;
-      const field = fieldAt(kerb.x);
-      const exit = kerb.style === "exit",
-        clip = kerb.style === "clip";
-      const blocks = clip ? 5 : exit ? 7 : 9;
-      const step = U * (clip ? 0.022 : exit ? 0.032 : 0.026);
-      const edge = small ? 7 : 10;
-      for (let j = 0; j < blocks; j++) {
-        const pos = j / (blocks - 1);
-        const x = apex + (j - (blocks - 1) / 2) * step;
-        const width = step * (exit ? 0.84 : clip ? 0.64 : 0.7);
-        const endX = x + width;
-        const slope = (roadY(endX) - roadY(x)) / width;
-        const scale = kerb.side / Math.hypot(1, slope);
-        const offset =
-          edge *
-          (exit ? 1.08 - 0.4 * pos : 0.79 + 0.21 * Math.sin(Math.PI * pos));
-        // Offset along the local normal; each painted block banks with the line.
-        const dx = -slope * scale * offset,
-          dy = scale * offset;
-        track.beginPath();
-        track.moveTo(x - cam + dx, roadY(x) + dy);
-        track.lineTo(endX - cam + dx, roadY(endX) + dy);
-        track.lineWidth = (small ? 2.4 : 3.4) * (exit ? 1.17 - 0.54 * pos : 1);
-        track.globalAlpha = j % 2 ? 0.69 : 0.38;
-        track.strokeStyle = j % 2 ? field.accent : field.ink;
-        track.stroke();
+    // Kerb paint is laid on the local normal; it banks with the survey curve.
+    if (reveal < 0.8)
+      for (const k of score.kerbs) {
+        const apex = pixel(k.x);
+        if (apex < begin || apex > end) continue;
+        const blocks = k.style === "clip" ? 5 : 8,
+          step = U * 0.024;
+        for (let j = 0; j < blocks; j++) {
+          const d = apex + (j - blocks / 2) * step,
+            a = at(d),
+            b = at(d + step * 0.7);
+          const norm = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+          const dx = (-(b.y - a.y) / norm) * k.side * 8 * zoom,
+            dy = ((b.x - a.x) / norm) * k.side * 8 * zoom;
+          track.beginPath();
+          track.moveTo(a.x + dx, a.y + dy);
+          track.lineTo(b.x + dx, b.y + dy);
+          track.lineWidth = 2.7 * zoom;
+          track.strokeStyle = j % 2 ? fieldAt(k.x).accent : fieldAt(k.x).ink;
+          track.globalAlpha = (j % 2 ? 0.66 : 0.35) * (1 - reveal);
+          track.stroke();
+        }
       }
+    if (reveal > 0.58) {
+      track.globalAlpha = smooth(clamp((reveal - 0.58) / 0.42, 0, 1));
+      track.strokeStyle = "#f5ede3";
+      track.lineWidth = 1.5;
+      for (const t of [0.19, 0.66]) {
+        const d = camera.gate + t * (camera.finish - camera.gate),
+          p = at(d);
+        track.save();
+        track.translate(p.x, p.y);
+        track.rotate(shot.bearing(d));
+        track.beginPath();
+        track.moveTo(-5, -3);
+        track.lineTo(1, 0);
+        track.lineTo(-5, 3);
+        track.stroke();
+        track.restore();
+      }
+      const p = at(camera.finish);
+      track.save();
+      track.translate(p.x, p.y);
+      track.rotate(shot.bearing(camera.finish));
+      track.beginPath();
+      track.moveTo(0, -10);
+      track.lineTo(0, 10);
+      track.stroke();
+      track.restore();
+      track.globalAlpha = smooth(clamp((reveal - 0.88) / 0.12, 0, 1));
+      track.fillStyle = "#e3d9ce";
+      track.font = "12px system-ui,sans-serif";
+      track.fillText("Hamilton Straight", p.x + 8, p.y - 12);
     }
     track.globalAlpha = 1;
-    track.setLineDash([]);
   }
   function paint(time) {
     raf = 0;
@@ -525,39 +627,101 @@
     lastFrame = time;
     cam = clamp(window.scrollY * factor, 0, limit);
     if (openingVisit && cam > 1) leaveOpening();
-    const field = fieldAt((cam + W * 0.15 - origin) / U);
+    recordTravel(cam);
+    const anchor = carAnchor();
+    const animatingFinish = setShot(time, anchor);
+    const inkAt = paintPaper();
+    const field = pullback
+      ? score.fields.at(-1)
+      : inkAt(shot.distanceAt(W * 0.15, H * 0.94));
     if (field !== controlField) {
       controlField = field;
       trackControls.style.color = field.ink;
       trackControls.style.setProperty("--track-paper", field.paper);
-      mast.style.setProperty("--brand-ink", field.ink);
     }
-    const rightInk = fieldAt((cam + W * 0.93 - origin) / U).ink;
+    mast.style.setProperty(
+      "--brand-ink",
+      pullback ? field.ink : inkAt(shot.distanceAt(W * 0.12, H * 0.04)).ink,
+    );
+    const rightInk = pullback
+      ? field.ink
+      : inkAt(shot.distanceAt(W * 0.93, H * 0.04)).ink;
     if (rightInk !== mastInk) {
       mastInk = rightInk;
       mast.style.setProperty("--mast-ink", rightInk);
     }
-    const anchor = carAnchor();
-    world.style.transform = "translate3d(" + -cam + "px,0,0)";
-    foreground.style.transform = world.style.transform;
+    const sceneAlpha = 1 - smooth(clamp(pullback / 0.62, 0, 1));
+    world.style.opacity = foreground.style.opacity = String(sceneAlpha);
+    foreground.inert = world.inert = sceneAlpha < 0.05;
     pit.style.transform = "translate3d(" + -cam + "px,0,0)";
     window.SeasonCover.setVisible(cam < W && library.hidden);
     view.classList.toggle("on-cover", cam < W * 0.61);
     pit.inert = cam > W * 0.47;
     pit.style.visibility = cam > W + 8 ? "hidden" : "visible";
-    const visibleLeft = cam - W * 0.85,
-      visibleRight = cam + W * 1.9;
-    for (const { el, x, src } of impressions) {
+    const visibleLeft = cam - W * 1.1,
+      visibleRight = cam + W * 2.1;
+    // Leave the lettering on the act openers clear as neighbouring photo plates
+    // round the corner. The photograph rejoins its rail as the heading departs.
+    const margin = W * (small ? 0.045 : 0.15);
+    const activeAct = actTitles.find(
+      (n) => Math.abs(n.station - margin - cam) < W * 0.62,
+    );
+    let reserved = null;
+    if (activeAct) {
+      const n = activeAct,
+        band = n.titleBand;
+      const pos = shot.plate(n.left + n.width / 2, n.midY, n.station);
+      reserved = {
+        left: pos.x - n.width / 2 - 15,
+        right: pos.x - n.width / 2 + band.width + 15,
+        top: pos.y - n.midY + band.top - 8,
+        bottom: pos.y - n.midY + band.top + band.height + 8,
+        strength: smooth(1 - Math.abs(n.station - margin - cam) / (W * 0.62)),
+      };
+    }
+    for (const { el, x, src, offsetX, midY } of impressions) {
       const distance = Math.abs(pixel(x) - cam);
-      if (distance < W * 1.8 && !el.hasAttribute("src")) el.src = src;
-      else if (distance > W * 4 && el.hasAttribute("src"))
+      el.style.visibility = distance < W * 2.1 ? "" : "hidden";
+      if (distance < W * 2.1) {
+        const absX = pixel(x) + offsetX,
+          at = shot.plate(absX, midY, pixel(x));
+        el.style.translate = at.x - absX + "px " + (at.y - midY) + "px";
+        if (!el.hasAttribute("src")) el.src = src;
+      } else if (distance > W * 4 && el.hasAttribute("src"))
         el.removeAttribute("src");
     }
     nodes.forEach((n) => {
-      if (n.left + n.width > visibleLeft && n.left < visibleRight) {
-        const reveal = motion.matches
-          ? 1
-          : clamp((cam + 0.99 * W - n.left) / (0.61 * W), 0, 1);
+      const nearby =
+        n.left + n.width > visibleLeft &&
+        n.left < visibleRight &&
+        sceneAlpha > 0.001;
+      n.element.style.visibility = nearby ? "" : "hidden";
+      if (nearby) {
+        const midX = n.left + n.width / 2,
+          at = shot.plate(midX, n.midY, n.station);
+        if (reserved && n.image && n.item.page !== activeAct.item.page) {
+          const h = n.height;
+          const overlap =
+            Math.min(at.y + h / 2, reserved.bottom) -
+            Math.max(at.y - h / 2, reserved.top);
+          const side = Math.sign((n.station - activeAct.station) * shot.cs) || 1;
+          const penetration =
+            side > 0
+              ? reserved.right - at.x + n.width / 2
+              : at.x + n.width / 2 - reserved.left;
+          if (
+            overlap > 0 &&
+            penetration > 0 &&
+            penetration < n.width + reserved.right - reserved.left
+          ) {
+            at.x +=
+              side *
+              penetration *
+              reserved.strength *
+              smooth(clamp(overlap / 24, 0, 1));
+          }
+        }
+        n.element.style.translate = at.x - midX + "px " + (at.y - n.midY) + "px";
         if (n.heading) {
           // At rest, a word sits at its printed position. Reversing the camera
           // retraces exactly the same entrance, including the order of its masks.
@@ -574,10 +738,8 @@
               : "";
             n.reveals.forEach((word, i) => {
               const delay =
-                ((chapter ? 0.38 : 0.3) * i) /
-                Math.max(1, n.reveals.length - 1);
-              const rest =
-                1 - smooth(clamp((phase - delay) / (1 - delay), 0, 1));
+                ((chapter ? 0.38 : 0.3) * i) / Math.max(1, n.reveals.length - 1);
+              const rest = 1 - smooth(clamp((phase - delay) / (1 - delay), 0, 1));
               const dx = chapter ? (i % 2 ? 0.65 : -0.46) * rest : -0.35 * rest;
               const dy =
                 (n.item.lane === "lower" && !chapter ? -0.75 : 1.04) * rest;
@@ -596,11 +758,6 @@
             n.lastTitlePhase = phase;
           }
         }
-        if (n.image) {
-          const shift = (1 - smooth(reveal)) * (small ? 7 : 12);
-          n.element.style.translate =
-            "0 " + (n.item.lane === "upper" ? -shift : shift) + "px";
-        }
       }
       if (!n.image) return;
       if (n.left + n.width > visibleLeft && n.left < visibleRight) {
@@ -615,10 +772,11 @@
         n.image.removeAttribute("src");
       }
     });
-    paintTrack(anchor);
+    paintTrack();
     drawVehicle(anchor);
     current = currentMark();
-    const where = cam < W * 0.54 ? "Personal edition" : current.name;
+    const where = pullback > .85 ? "Silverstone · British Grand Prix" :
+      cam < W * 0.54 ? "Personal edition" : current.name;
     if (where !== lastActive) {
       $("#location").textContent = where;
       $("#status").textContent = where;
@@ -627,12 +785,15 @@
       lastActive = where;
     }
     // A deep link or End key can visit the finish without completing the first drive.
-    recordTravel(cam);
     pendingLanding = false;
-    ending.hidden = cam < limit - 14;
+    const qualified = finished || frontier > 0.995;
+    caption.hidden = pullback < 0.55;
+    caption.style.opacity = String(smooth(clamp((pullback - 0.55) / 0.45, 0, 1)));
+    view.classList.toggle("lap-revealed", pullback > 0.85);
+    ending.hidden = cam < limit - 2 || (qualified && pullback < 0.995);
     ending.style.color = score.fields.at(-1).ink;
     if (!ending.hidden) {
-      ending.style.top = roadY(cam + W * 0.72) + "px";
+      ending.style.top = qualified ? "" : roadY(cam + W * 0.72) + "px";
       ending.style.backgroundColor = score.fields.at(-1).paper;
     }
     const finishLabel =
@@ -643,7 +804,7 @@
       ending.firstChild.textContent = finishLabel + " ";
     lastPosition = cam / limit;
     writeSoon();
-    if (goingTo !== null) requestPaint();
+    if (goingTo !== null || animatingFinish) requestPaint();
   }
   function requestPaint() {
     if (!raf && mode === "route") raf = requestAnimationFrame(paint);
@@ -1358,6 +1519,7 @@
   motion.addEventListener("change", () => {
     stop();
     selectCar(selected);
+    if(mode==="route") arrange();
   });
   addEventListener("season-cover-pose", () => {
     if (mode === "route" && W && cam < 1) drawVehicle(carAnchor());

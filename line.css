@@ -1098,3 +1098,100 @@ dialog h2,
     font-size: clamp(45px, 13vw, 72px);
   }
 }
+
+#lap-caption {
+  position: absolute;
+  z-index: 3;
+  pointer-events: none;
+  left: 5.2%;
+  top: 33%;
+  width: 38%;
+  color: #f6f3e9;
+}
+#lap-caption .eyebrow {
+  color: #d0bbb1;
+  font-size: 12px;
+  letter-spacing: 0.1em;
+}
+#lap-name {
+  font:
+    800 clamp(34px, 4.45vw, 84px)/1.08 "Memory Book Display",
+    sans-serif;
+  margin: 0.22em 0 0.2em;
+}
+#lap-name span,
+.lap-drivers b {
+  color: #ff9586;
+}
+.lap-distance {
+  font:
+    italic clamp(17px, 1.6vw, 27px)/1.35 NotoDisplay,
+    serif;
+}
+.lap-distance i {
+  opacity: 0.43;
+  margin: 0 0.24em;
+}
+.lap-result {
+  margin: 1.7em 0 0.22em;
+  font-size: clamp(15px, 1.3vw, 21px);
+}
+.lap-drivers {
+  font-size: clamp(15px, 1.25vw, 20px);
+}
+.lap-drivers b {
+  font-size: 0.8em;
+  margin-right: 0.16em;
+}
+.lap-drivers b:not(:first-child) {
+  margin-left: 0.8em;
+}
+#view.lap-revealed #ending {
+  top: auto;
+  bottom: 17%;
+  left: 5.2%;
+  transform: none;
+  padding: 0.4em 0;
+  border-bottom: 1px solid #a3a19c;
+}
+@media (max-width: 649px) {
+  #lap-caption {
+    width: 89%;
+    top: 54%;
+    left: 5.5%;
+  }
+  #lap-name {
+    font-size: clamp(30px, 9.4vw, 58px);
+  }
+  .lap-result {
+    margin-top: 0.85em;
+  }
+  #view.lap-revealed #ending {
+    bottom: 12.5%;
+    left: 5.5%;
+  }
+}
+@media (max-height: 550px) and (min-aspect-ratio: 1/1) {
+  #lap-caption {
+    top: 21%;
+  }
+  #lap-name {
+    font-size: clamp(26px, 4.5vw, 54px);
+  }
+  .lap-result {
+    margin-top: 0.55em;
+  }
+}
+
+/* The closing index replaces the route controls while the full lap is held. */
+#view.lap-revealed #track-controls {
+  visibility: hidden;
+}
+@media (max-width: 649px) and (max-height: 690px) {
+  #lap-caption {
+    top: 49%;
+  }
+  #view.lap-revealed #ending {
+    bottom: 5%;
+  }
+}
