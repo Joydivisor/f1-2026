@@ -7,6 +7,7 @@ window.createLapCamera = function ({
   finish,
   dock,
   entryY,
+  carAnchor,
   reduced,
 }) {
   const lap = window.SilverstoneLap,
@@ -15,31 +16,6 @@ window.createLapCamera = function ({
   const mix = (a, b, t) => a + (b - a) * t;
   const ease = (t) => t * t * (3 - 2 * t);
   const mobile = w < 650;
-  // Establish the pit straight, sweep round the infield, then track the long
-  // reverse angle through the middle of the lap. Cameras ease between bearings.
-  const bearings = [
-    [0, 0],
-    [0.095, -12],
-    [0.18, -28],
-    [0.25, -57],
-    [0.32, -142],
-    [0.39, -170],
-    [0.45, -155],
-    [0.53, -82],
-    [0.6, 9],
-    [0.7, 29],
-    [0.79, 12],
-    [0.88, -27],
-    [0.96, -12],
-    [1, 0],
-  ];
-  function shotAt(t) {
-    const i = bearings.findIndex((p) => p[0] >= t);
-    if (i <= 0) return 0;
-    const a = bearings[i - 1],
-      b = bearings[i];
-    return (mix(a[1], b[1], ease((t - a[0]) / (b[0] - a[0]))) * Math.PI) / 180;
-  }
   const finalAngle = 0.44,
     fc = Math.cos(finalAngle),
     fs = Math.sin(finalAngle);
@@ -54,8 +30,8 @@ window.createLapCamera = function ({
     y0 = Math.min(...ys),
     y1 = Math.max(...ys);
   const plot = mobile
-    ? { x: 0.5 * w, y: 0.32 * h, w: 0.86 * w, h: 0.37 * h }
-    : { x: 0.69 * w, y: 0.49 * h, w: 0.51 * w, h: 0.62 * h };
+    ? { x: 0.50 * w, y: 0.235 * h, w: 0.75 * w, h: 0.255 * h }
+    : { x: 0.295 * w, y: 0.355 * h, w: 0.45 * w, h: 0.41 * h };
   const fit = Math.min(plot.w / (x1 - x0), plot.h / (y1 - y0));
   const gateScreen = {
     x: plot.x - ((x0 + x1) * fit) / 2,
@@ -70,53 +46,62 @@ window.createLapCamera = function ({
   }
   const stations = lap.distances.map((d) => gate + d * unit);
   const vertices = lap.points.map((p) => ({ x: p.x * unit, y: p.y * unit }));
+  // The close-up is a fixed-orientation world. Each spread is placed once on
+  // its station; all visible ink and photographs travel with this single eye.
+  // A short, symmetric look around the car rounds the camera's corner entry
+  // without introducing a time-dependent lag when the reader reverses.
+  function pose(distance, anchor) {
+    const car = world(distance);
+    if (distance <= gate) {
+      return { x: car.x - anchor, y: car.y - entryY(distance) };
+    }
+    const metres = (distance - gate) / unit;
+    const heading = lap.heading(metres, 34);
+    const reach = reduced
+      ? 0
+      : Math.max(
+          0,
+          Math.min(w * 0.2, unit * 28, distance - gate, finish - distance),
+        );
+    const before = world(distance - reach),
+      after = world(distance + reach);
+    const x = (before.x + 2 * car.x + after.x) / 4;
+    const y = (before.y + 2 * car.y + after.y) / 4;
+    const join = ease(clamp((distance - gate) / (w * 0.78), 0, 1));
+    return {
+      x: x - mix(anchor, w * (0.48 - 0.12 * Math.cos(heading)), join),
+      y: y - mix(entryHeight, h * (0.5 - 0.11 * Math.sin(heading)), join),
+    };
+  }
+  function directionAt(station) {
+    return lap.heading(clamp((station - gate) / unit, 0, lap.length), 34);
+  }
+  function mount(station) {
+    const margin = w * (mobile ? 0.045 : 0.15);
+    const scroll = Math.max(0, station - margin);
+    const anchor = carAnchor(scroll);
+    const eye = pose(scroll + anchor, anchor);
+    return { x: eye.x - scroll, y: eye.y };
+  }
   function frame(distance, anchor, reveal) {
-    const t = clamp((distance - gate) / (finish - gate), 0, 1),
-      d = t * lap.length;
-    const shot = reduced ? 0 : shotAt(t);
-    const travel = distance < gate || reduced ? 0 : lap.heading(d, 42);
-    const localAngle = shot - travel;
-    const turn = Math.atan2(
-      Math.sin(finalAngle - localAngle),
-      Math.cos(finalAngle - localAngle),
-    );
-    const angle = localAngle + turn * reveal,
+    const eye = pose(distance, anchor);
+    const angle = finalAngle * reveal,
       c = Math.cos(angle),
       s = Math.sin(angle);
-    const zoom = Math.exp(Math.log(fit / unit) * reveal),
-      eye = world(distance);
-    const cs = Math.cos(shot),
-      sn = Math.sin(shot);
-    const ax = mix(w / 2 + (anchor - w / 2) * cs, gateScreen.x, reveal);
-    const ay = mix(
-      h * 0.5 + (entryY(distance) - h * 0.5) * cs,
-      gateScreen.y,
-      reveal,
-    );
+    const zoom = Math.exp(Math.log(fit / unit) * reveal);
+    const car = world(distance);
+    const ax = mix(car.x - eye.x, gateScreen.x, reveal);
+    const ay = mix(car.y - eye.y, gateScreen.y, reveal);
+    const tx = ax - zoom * (c * car.x - s * car.y),
+      ty = ay - zoom * (s * car.x + c * car.y);
+    const cssMatrix = `matrix(${c * zoom},${s * zoom},${-s * zoom},${c * zoom},${tx},${ty})`;
     function project(p) {
-      const dx = (p.x - eye.x) * zoom,
-        dy = (p.y - eye.y) * zoom;
-      return { x: ax + c * dx - s * dy, y: ay + s * dx + c * dy };
-    }
-    const at = (d) => project(world(d));
-    // Pin each two-lane photographic spread to one station. Move its centre
-    // through the shot, leaving the photograph, title and caption upright
-    // and in their authored positions relative to one another.
-    function plate(d, y, station) {
-      const margin = w * (mobile ? 0.045 : 0.15);
-      const readingLine = distance - anchor + margin;
-      const delta = station - readingLine;
-      const landscape = h / w;
-      const lift = sn * delta * clamp(landscape, 0.72, 1.45);
-      const real = at(station);
-      const correction =
-        0.12 *
-        clamp(real.y - (ay + (station - distance) * sn), -h * 0.32, h * 0.32);
       return {
-        x: margin + d - station + delta * cs,
-        y: y + lift + correction,
+        x: tx + zoom * (c * p.x - s * p.y),
+        y: ty + zoom * (s * p.x + c * p.y),
       };
     }
+    const at = (d) => project(world(d));
     function bearing(d) {
       const a = at(d - 1),
         b = at(d + 1);
@@ -144,24 +129,41 @@ window.createLapCamera = function ({
       ctx.lineTo(p.x, p.y);
       ctx.stroke();
     }
-    function distanceAt(x, y) {
-      return distance + ((x - ax) * cs + (y - ay) * sn) / zoom;
-    }
     return {
-      t,
       distance,
       reveal,
       zoom,
       ax,
       ay,
-      cs,
-      sn,
       at,
       bearing,
       path,
-      plate,
-      distanceAt,
+      cssMatrix,
+      project,
     };
   }
-  return { frame, gate, finish, dock };
+  // Find the inside of each substantial bend from the change in heading.
+  // Sampling equal arc lengths keeps the paint independent of survey vertex density.
+  const bends = [];
+  for (let metres = 32; metres < lap.length - 32; metres += 4) {
+    const a = lap.heading(metres - 15, 13);
+    const b = lap.heading(metres + 15, 13);
+    const delta = Math.atan2(Math.sin(b - a), Math.cos(b - a));
+    if (Math.abs(delta) > 0.26) bends.push({ metres, delta });
+  }
+  const apexes = [];
+  for (const bend of bends.sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta))) {
+    if (apexes.some(p => Math.abs(p.metres - bend.metres) < 92)) continue;
+    apexes.push(bend);
+  }
+  const kerbs = apexes.map(({ metres, delta }) => {
+    const half = clamp(15 + Math.abs(delta) * 15, 19, 38);
+    return {
+      start: gate + (metres - half) * unit,
+      end: gate + (metres + half) * unit,
+      blocks: Math.round(half / 3.7),
+      side: Math.sign(delta),
+    };
+  });
+  return { frame, mount, directionAt, roadPoint: world, gate, finish, dock, kerbs };
 };
