@@ -617,241 +617,231 @@
     },
   };
 
-  const lab = document.querySelector("[data-lab]");
-  if (!lab) return;
+  window.setUpEngineering = (section, visit) => {
+    const lab = section.querySelector("[data-lab]");
 
-  const tabs = [...lab.querySelectorAll("[data-study]")];
-  const panel = lab.querySelector(".lab-study");
-  const art = lab.querySelector("[data-machine-art]");
-  const slider = lab.querySelector("#explode");
-  const spreadOutput = lab.querySelector("[data-explode-output]");
-  const list = lab.querySelector("[data-part-list]");
-  const switches = lab.querySelector("[data-modes]");
-  const readout = lab.querySelector("[data-part-readout]");
-  const modeNote = lab.querySelector("[data-mode-note]");
-  const wingControls = lab.querySelector("[data-wing-controls]");
-  const wingSlider = wingControls.querySelector("#wing-travel");
-  const wingOutput = wingControls.querySelector("[data-wing-output]");
-  const wingPlay = wingControls.querySelector("[data-wing-play]");
-  const wingPositions = [...wingControls.querySelectorAll("[data-wing-position]")];
-  const records = document.querySelector(".notebook-records");
-  const notes = [...records.querySelectorAll("[data-notebook]")];
-  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
-  const states = Object.fromEntries(Object.entries(studies).map(([id, data]) =>
-    [id, { spread: data.spread, part: 0, mode: 0, travel: 0 }]));
+    const tabs = [...lab.querySelectorAll("[data-study]")];
+    const panel = lab.querySelector(".lab-study");
+    const art = lab.querySelector("[data-machine-art]");
+    const slider = lab.querySelector("#explode");
+    const spreadOutput = lab.querySelector("[data-explode-output]");
+    const list = lab.querySelector("[data-part-list]");
+    const switches = lab.querySelector("[data-modes]");
+    const readout = lab.querySelector("[data-part-readout]");
+    const modeNote = lab.querySelector("[data-mode-note]");
+    const wingControls = lab.querySelector("[data-wing-controls]");
+    const wingSlider = wingControls.querySelector("#wing-travel");
+    const wingOutput = wingControls.querySelector("[data-wing-output]");
+    const wingPlay = wingControls.querySelector("[data-wing-play]");
+    const wingPositions = [...wingControls.querySelectorAll("[data-wing-position]")];
+    const records = section.querySelector(".notebook-records");
+    const notes = [...records.querySelectorAll("[data-notebook]")];
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const states = Object.fromEntries(Object.entries(studies).map(([id, data]) =>
+      [id, { spread: data.spread, part: 0, mode: 0, travel: 0 }]));
 
-  const defaultStudy = tabs[0].dataset.study;
-  let id = defaultStudy;
-  let displayedMode = 0;
-  let frame = 0;
-  let animation = 0;
-  const current = () => studies[id];
-  const state = () => states[id];
+    const defaultStudy = tabs[0].dataset.study;
+    let id;
+    let displayedMode = 0;
+    let frame = 0;
+    let animation = 0;
+    const current = () => studies[id];
+    const state = () => states[id];
 
-  function paint() {
-    frame = 0;
-    const data = state();
-    art.innerHTML = current().render(data.spread / 100, data.part, displayedMode, data.travel);
-  }
-
-  function schedulePaint() {
-    if (!frame) frame = requestAnimationFrame(paint);
-  }
-
-  function changeSpread() {
-    state().spread = Number(slider.value);
-    spreadOutput.value = slider.value + "%";
-    slider.style.setProperty("--range-fill", spreadOutput.value);
-    slider.setAttribute("aria-valuetext", slider.value + " percent separated");
-    schedulePaint();
-  }
-
-  function updatePart() {
-    [...list.children].forEach((button, index) => button.setAttribute("aria-pressed", String(index === state().part)));
-    readout.textContent = current().parts[state().part][1];
-    schedulePaint();
-  }
-
-  function updateModes() {
-    const info = current();
-    const { travel, mode } = state();
-    [...switches.children].forEach((button, index) => {
-      const pressed = String(index === mode);
-      if (button.getAttribute("aria-pressed") !== pressed) button.setAttribute("aria-pressed", pressed);
-    });
-    const percent = Math.round(100 * travel);
-    const phase = travel === 0 ? "Corner Mode" : travel === 1 ? "Straight Mode" : "Transition";
-    wingControls.hidden = !info.motion;
-    if (info.motion) {
-      wingPlay.textContent = info.motion === "flip" ? "Play flip" : "Play opening";
-      wingSlider.value = percent;
-      wingOutput.value = percent + "%";
-      wingSlider.style.setProperty("--range-fill", wingOutput.value);
-      wingControls.style.setProperty("--wing-progress", travel);
-      wingSlider.setAttribute("aria-valuetext", percent + " percent, " + phase);
-      for (const button of wingPositions) button.setAttribute("aria-pressed", String(travel === Number(button.dataset.wingPosition)));
+    function paint() {
+      frame = 0;
+      const data = state();
+      art.innerHTML = current().render(data.spread / 100, data.part, displayedMode, data.travel);
     }
-    if (id === "macarena") {
-      const description = travel === 1 ? info.modes[mode][1] : phase;
-      modeNote.textContent = info.modes[mode][0] + " / " + description;
-    } else if (id === "car") {
-      const description = travel === 0 ? "Higher downforce" : travel === 1 ? "Front and rear wings open" : "Both assemblies moving";
-      modeNote.textContent = phase + " / " + description;
-    } else {
-      modeNote.textContent = info.modes?.[mode][1] ?? info.note;
-    }
-  }
 
-  function animate(from, to, duration, update) {
-    cancelAnimationFrame(animation);
-    if (reducedMotion.matches || from === to) {
-      update(to);
-      return;
+    function schedulePaint() {
+      if (!frame) frame = requestAnimationFrame(paint);
     }
-    const start = performance.now();
-    const step = now => {
-      const t = Math.min(1, (now - start) / duration);
-      if (t === 1) {
+
+    function changeSpread() {
+      state().spread = Number(slider.value);
+      spreadOutput.value = slider.value + "%";
+      slider.style.setProperty("--range-fill", spreadOutput.value);
+      slider.setAttribute("aria-valuetext", slider.value + " percent separated");
+      schedulePaint();
+    }
+
+    function updatePart() {
+      [...list.children].forEach((button, index) => button.setAttribute("aria-pressed", String(index === state().part)));
+      readout.textContent = current().parts[state().part][1];
+      schedulePaint();
+    }
+
+    function updateModes() {
+      const info = current();
+      const { travel, mode } = state();
+      [...switches.children].forEach((button, index) => {
+        const pressed = String(index === mode);
+        if (button.getAttribute("aria-pressed") !== pressed) button.setAttribute("aria-pressed", pressed);
+      });
+      const percent = Math.round(100 * travel);
+      const phase = travel === 0 ? "Corner Mode" : travel === 1 ? "Straight Mode" : "Transition";
+      wingControls.hidden = !info.motion;
+      if (info.motion) {
+        wingPlay.textContent = info.motion === "flip" ? "Play flip" : "Play opening";
+        wingSlider.value = percent;
+        wingOutput.value = percent + "%";
+        wingSlider.style.setProperty("--range-fill", wingOutput.value);
+        wingControls.style.setProperty("--wing-progress", travel);
+        wingSlider.setAttribute("aria-valuetext", percent + " percent, " + phase);
+        for (const button of wingPositions) button.setAttribute("aria-pressed", String(travel === Number(button.dataset.wingPosition)));
+      }
+      if (id === "macarena") {
+        const description = travel === 1 ? info.modes[mode][1] : phase;
+        modeNote.textContent = info.modes[mode][0] + " / " + description;
+      } else if (id === "car") {
+        const description = travel === 0 ? "Higher downforce" : travel === 1 ? "Front and rear wings open" : "Both assemblies moving";
+        modeNote.textContent = phase + " / " + description;
+      } else {
+        modeNote.textContent = info.modes?.[mode][1] ?? info.note;
+      }
+    }
+
+    function animate(from, to, duration, update) {
+      cancelAnimationFrame(animation);
+      if (reducedMotion.matches || from === to) {
         update(to);
         return;
       }
-      update(from + (to - from) * (t * t * (3 - 2 * t)));
+      const start = performance.now();
+      const step = now => {
+        const t = Math.min(1, (now - start) / duration);
+        if (t === 1) {
+          update(to);
+          return;
+        }
+        update(from + (to - from) * (t * t * (3 - 2 * t)));
+        animation = requestAnimationFrame(step);
+      };
       animation = requestAnimationFrame(step);
-    };
-    animation = requestAnimationFrame(step);
-  }
+    }
 
-  function selectMode(index) {
-    state().mode = index;
-    updateModes();
-    if (id === "aero" || id === "rear") {
-      animate(displayedMode, index, id === "rear" ? 540 : 300, value => {
-        displayedMode = value;
+    function selectMode(index) {
+      state().mode = index;
+      updateModes();
+      if (id === "aero" || id === "rear") {
+        animate(displayedMode, index, id === "rear" ? 540 : 300, value => {
+          displayedMode = value;
+          schedulePaint();
+        });
+      } else {
+        displayedMode = index;
         schedulePaint();
-      });
-    } else {
-      displayedMode = index;
+      }
+    }
+
+    function updateTravel(travel) {
+      state().travel = travel;
+      updateModes();
       schedulePaint();
     }
-  }
 
-  function updateTravel(travel) {
-    state().travel = travel;
-    updateModes();
-    schedulePaint();
-  }
-
-  function moveWing(target) {
-    animate(state().travel, target, current().motion === "flip" ? 980 : 680, updateTravel);
-  }
-
-  function drawControls() {
-    list.replaceChildren(...current().parts.map(([name], index) => {
-      const button = document.createElement("button");
-      const tag = document.createElement("span");
-      button.type = "button";
-      button.dataset.part = index;
-      tag.textContent = String(index + 1).padStart(2, "0");
-      tag.setAttribute("aria-hidden", "true");
-      button.append(tag, name);
-      return button;
-    }));
-    switches.hidden = !current().modes;
-    switches.replaceChildren(...(current().modes ?? []).map(([name], index) => {
-      const button = document.createElement("button");
-      button.type = "button";
-      button.dataset.mode = index;
-      button.textContent = name;
-      return button;
-    }));
-    switches.setAttribute("role", "group");
-    switches.setAttribute("aria-label", id === "macarena" ? "Team" : "Operating mode");
-  }
-
-  function selectStudy(next, writeHash = false) {
-    id = next;
-    cancelAnimationFrame(animation);
-    displayedMode = state().mode;
-    const info = current();
-    if (writeHash && location.hash !== "#" + id) history.pushState(null, "", "#" + id);
-    for (const tab of tabs) {
-      const selected = tab.dataset.study === id;
-      tab.setAttribute("aria-selected", String(selected));
-      tab.tabIndex = selected ? 0 : -1;
-      if (selected) panel.setAttribute("aria-labelledby", tab.id);
+    function moveWing(target) {
+      animate(state().travel, target, current().motion === "flip" ? 980 : 680, updateTravel);
     }
-    lab.querySelector("[data-model]").textContent = info.model;
-    lab.querySelector("[data-study-title]").textContent = info.title;
-    lab.querySelector("[data-study-intro]").textContent = info.intro;
-    lab.querySelector("#diagram-title").textContent = info.title;
-    lab.querySelector("#diagram-desc").textContent = info.description;
-    lab.querySelector("[data-study-source]").href = info.links[0];
-    lab.querySelector("[data-study-rules]").href = info.links[1];
-    drawControls();
-    slider.value = state().spread;
-    changeSpread();
-    updateModes();
-    updatePart();
-  }
 
-  function studyFromFragment() {
-    const fragment = location.hash.slice(1);
-    const note = notes.find(entry => entry.id === fragment);
-    const key = note?.dataset.notebook ?? fragment;
-    selectStudy(Object.hasOwn(studies, key) ? key : defaultStudy);
-    const target = note ?? (Object.hasOwn(studies, key) || fragment === lab.id ? lab : null);
-    if (target) requestAnimationFrame(() => target.scrollIntoView({ block: "start" }));
-  }
+    function drawControls() {
+      list.replaceChildren(...current().parts.map(([name], index) => {
+        const button = document.createElement("button");
+        const tag = document.createElement("span");
+        button.type = "button";
+        button.dataset.part = index;
+        tag.textContent = String(index + 1).padStart(2, "0");
+        tag.setAttribute("aria-hidden", "true");
+        button.append(tag, name);
+        return button;
+      }));
+      switches.hidden = !current().modes;
+      switches.replaceChildren(...(current().modes ?? []).map(([name], index) => {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.dataset.mode = index;
+        button.textContent = name;
+        return button;
+      }));
+      switches.setAttribute("role", "group");
+      switches.setAttribute("aria-label", id === "macarena" ? "Team" : "Operating mode");
+    }
 
-  tabs.forEach((tab, index) => {
-    tab.addEventListener("click", () => selectStudy(tab.dataset.study, true));
-    tab.addEventListener("keydown", event => {
-      const available = { ArrowLeft: (index + tabs.length - 1) % tabs.length, ArrowRight: (index + 1) % tabs.length, Home: 0, End: tabs.length - 1 };
-      if (!Object.hasOwn(available, event.key)) return;
-      event.preventDefault();
-      const next = tabs[available[event.key]];
-      selectStudy(next.dataset.study, true);
-      next.focus();
+    function selectStudy(next) {
+      if (id === next) return;
+      id = next;
+      cancelAnimationFrame(animation);
+      displayedMode = state().mode;
+      const info = current();
+      for (const tab of tabs) {
+        const selected = tab.dataset.study === id;
+        tab.setAttribute("aria-selected", String(selected));
+        tab.tabIndex = selected ? 0 : -1;
+        if (selected) panel.setAttribute("aria-labelledby", tab.id);
+      }
+      lab.querySelector("[data-model]").textContent = info.model;
+      lab.querySelector("[data-study-title]").textContent = info.title;
+      lab.querySelector("[data-study-intro]").textContent = info.intro;
+      lab.querySelector("#diagram-title").textContent = info.title;
+      lab.querySelector("#diagram-desc").textContent = info.description;
+      lab.querySelector("[data-study-source]").href = info.links[0];
+      lab.querySelector("[data-study-rules]").href = info.links[1];
+      drawControls();
+      slider.value = state().spread;
+      changeSpread();
+      updateModes();
+      updatePart();
+    }
+
+    function showStudy(fragment) {
+      const note = notes.find(entry => entry.id === fragment);
+      const key = note?.dataset.notebook ?? fragment;
+      selectStudy(Object.hasOwn(studies, key) ? key : defaultStudy);
+      return note ?? (Object.hasOwn(studies, key) || fragment === lab.id ? lab : null);
+    }
+
+    tabs.forEach((tab, index) => {
+      tab.addEventListener("click", () => visit(tab.dataset.study));
+      tab.addEventListener("keydown", event => {
+        const available = { ArrowLeft: (index + tabs.length - 1) % tabs.length, ArrowRight: (index + 1) % tabs.length, Home: 0, End: tabs.length - 1 };
+        if (!Object.hasOwn(available, event.key)) return;
+        event.preventDefault();
+        const next = tabs[available[event.key]];
+        visit(next.dataset.study);
+        next.focus();
+      });
     });
-  });
-  slider.addEventListener("input", changeSpread);
-  list.addEventListener("click", event => {
-    const part = event.target.closest("[data-part]");
-    if (!part) return;
-    state().part = Number(part.dataset.part);
-    updatePart();
-  });
-  art.addEventListener("click", event => {
-    const part = event.target.closest("[data-callout]");
-    if (!part) return;
-    state().part = Number(part.dataset.callout);
-    updatePart();
-  });
-  switches.addEventListener("click", event => {
-    const mode = event.target.closest("[data-mode]");
-    if (mode) selectMode(Number(mode.dataset.mode));
-  });
-  wingSlider.addEventListener("input", () => {
-    cancelAnimationFrame(animation);
-    updateTravel(Number(wingSlider.value) / 100);
-  });
-  wingPositions.forEach(button => {
-    button.addEventListener("click", () => moveWing(Number(button.dataset.wingPosition)));
-  });
-  wingPlay.addEventListener("click", () => {
-    updateTravel(0);
-    moveWing(1);
-  });
-  document.querySelectorAll("[data-open-study]").forEach(link => {
-    link.addEventListener("click", event => {
-      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-      event.preventDefault();
-      selectStudy(link.dataset.openStudy, true);
-      tabs.find(tab => tab.dataset.study === id)?.focus({ preventScroll: true });
-      lab.scrollIntoView({ block: "start" });
+    slider.addEventListener("input", changeSpread);
+    list.addEventListener("click", event => {
+      const part = event.target.closest("[data-part]");
+      if (!part) return;
+      state().part = Number(part.dataset.part);
+      updatePart();
     });
-  });
-  window.addEventListener("hashchange", studyFromFragment);
-  studyFromFragment();
-  lab.hidden = false;
+    art.addEventListener("click", event => {
+      const part = event.target.closest("[data-callout]");
+      if (!part) return;
+      state().part = Number(part.dataset.callout);
+      updatePart();
+    });
+    switches.addEventListener("click", event => {
+      const mode = event.target.closest("[data-mode]");
+      if (mode) selectMode(Number(mode.dataset.mode));
+    });
+    wingSlider.addEventListener("input", () => {
+      cancelAnimationFrame(animation);
+      updateTravel(Number(wingSlider.value) / 100);
+    });
+    wingPositions.forEach(button => {
+      button.addEventListener("click", () => moveWing(Number(button.dataset.wingPosition)));
+    });
+    wingPlay.addEventListener("click", () => {
+      updateTravel(0);
+      moveWing(1);
+    });
+
+    lab.hidden = false;
+    return showStudy;
+  };
 })();

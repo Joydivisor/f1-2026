@@ -17,6 +17,12 @@
     ending = $("#ending");
   const trackControls = $("#track-controls");
   const mast = view.querySelector(".mast");
+  const brand = mast.querySelector(".site-brand");
+  const shelf = $("#shelf");
+  const panels = $("#collection-panels");
+  const passageReturn = $("#passage-return");
+  const collectionTabs = new Map([...$("#shelves").querySelectorAll("a")].map(a => [a.hash, a]));
+  const showPanel = window.createCollectionPanels(panels, visitPanelItem);
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const mix = (a, b, t) => a + (b - a) * t;
   const smooth = (t) => t * t * (3 - 2 * t);
@@ -47,6 +53,7 @@
     writeTimer = 0,
     current,
     controlField,
+    mastInk,
     lastActive = "",
     assets,
     lastPose = "";
@@ -523,6 +530,12 @@
       controlField = field;
       trackControls.style.color = field.ink;
       trackControls.style.setProperty("--track-paper", field.paper);
+      mast.style.setProperty("--brand-ink", field.ink);
+    }
+    const rightInk = fieldAt((cam + W * 0.93 - origin) / U).ink;
+    if (rightInk !== mastInk) {
+      mastInk = rightInk;
+      mast.style.setProperty("--mast-ink", rightInk);
     }
     const anchor = carAnchor();
     world.style.transform = "translate3d(" + -cam + "px,0,0)";
@@ -739,10 +752,9 @@
       body.append(make("p", "", "Podium  ·  " + p.podium.join("  /  ")));
     const actions = make("div", "passage-links");
     if (p.round) {
-      const round = "round-" + pad(p.round);
       const album = make("a", "", "View Event Album ");
-      album.href = "album.html?from=" + round + "#album-r" + pad(p.round);
-      album.append(icon("open"));
+      album.href = "#collection/album/album-r" + pad(p.round);
+      album.append(icon("next"));
       actions.append(album);
     }
     if (mode === "collection" && score.marks.some(mark => mark.page === n)) {
@@ -759,9 +771,9 @@
     if (p.kind === "note") {
       const study = make("a", "", "Open engineering study ");
       study.href =
-        "anatomy.html#" +
+        "#collection/engineering/" +
         ({ 5: "power", 6: "aero", 7: "rear", 32: "macarena" }[n] || "power");
-      study.append(icon("open"));
+      study.append(icon("next"));
       actions.append(study);
     }
     body.append(actions);
@@ -778,7 +790,7 @@
     }
     if (rest.open) rest.close();
     detail.showModal();
-    detail.scrollTop = 0;
+    detail.scrollTop = history.state?.passageY || 0;
   }
   function openPassage(n) {
     if (detail.open) return;
@@ -799,9 +811,9 @@
     if (location.hash !== hash) history.pushState(null, "", hash);
     activeHash = location.hash;
   }
-  function navigate(hash, state) {
+  function navigate(hash, state, keepFocus = false) {
     if (location.hash !== hash) history.pushState(state ?? null, "", hash);
-    readLocation();
+    readLocation(keepFocus);
   }
   function startAt(page) {
     navigate("#read", { startAt: page });
@@ -816,7 +828,13 @@
     moveTo(position * limit, false);
     view.focus({ preventScroll: true });
   }
-  const collectionRoutes = new Set(["collection", "collection/story"]);
+  function collectionRoute(hash) {
+    const [base, name, target, extra] = hash.split("/");
+    const tab = name ? base + "/" + name : base;
+    if (!collectionTabs.has(tab) || extra !== undefined ||
+        (target !== undefined && !/^[a-z0-9-]+$/.test(target))) return null;
+    return { tab, name, target };
+  }
   const acts = [8, 17, 24, 33].map((n, i) => {
     const page = byPage(n);
     const races = pages.filter(p => p.kind === "race" && p.chapter === page.chapter);
@@ -842,7 +860,8 @@
     suspend();
     navigate(hash);
   }
-  function openCollection(route = "collection") {
+  function openCollection(hash = "#collection", keepFocus = false) {
+    const { tab, name, target } = collectionRoute(hash);
     stop();
     mode = "collection";
     openingVisit = false;
@@ -851,34 +870,83 @@
     library.hidden = false;
     $("#lib-resume-label").textContent = saved.position > 0 ? "Continue Reading" : "Start from Barcelona";
     $("#lib-restart").hidden = !(saved.position > 0);
-    document.querySelectorAll("#shelves a").forEach(a => {
-      if (a.getAttribute("href") === "#" + route) a.setAttribute("aria-current", "page");
+    collectionTabs.forEach((a, path) => {
+      if (path === tab) a.setAttribute("aria-current", "page");
       else a.removeAttribute("aria-current");
     });
-    const shelf = $("#shelf");
-    shelf.replaceChildren();
-    if (route === "collection/story") storyIndex(shelf);
-    else raceIndex(shelf);
+    shelf.hidden = Boolean(name && name !== "story");
+    panels.hidden = !shelf.hidden;
+    let panel = shelf;
+    let anchor = null;
+    if (shelf.hidden) {
+      ({ panel, anchor } = showPanel(name, target));
+    } else {
+      shelf.replaceChildren();
+      if (name === "story") storyIndex(shelf);
+      else raceIndex(shelf);
+    }
     const entry = history.state || {};
-    const focus = [...library.querySelectorAll("a")].find(a =>
-      a.getAttribute("href") === entry.focusLink);
-    if (focus?.closest("details")) focus.closest("details").open = true;
-    (focus || $("#lib-title")).focus({ preventScroll: true });
-    window.scrollTo(0, entry.shelfY || 0);
+    const back = entry.backToPassage;
+    passageReturn.hidden = !back || !shelf.hidden;
+    if (!passageReturn.hidden) {
+      passageReturn.href = back.hash;
+      passageReturn.lastElementChild.textContent = back.label;
+    }
+    if (!keepFocus) {
+      const focus = [...library.querySelectorAll(".lib-mast a,.lib-actions a,#shelves a"),
+        ...panel.querySelectorAll("a")].find(a => a.getAttribute("href") === entry.focusLink);
+      if (focus?.closest("details")) focus.closest("details").open = true;
+      const heading = anchor?.querySelector("h2,h3,h4") || anchor || $("#lib-title");
+      if (!focus && !heading.hasAttribute("tabindex")) heading.tabIndex = -1;
+      (focus || heading).focus({ preventScroll: true });
+    }
+    const anchorY = anchor ? scrollY + anchor.getBoundingClientRect().top - $("#shelves").offsetHeight - 12 : 0;
+    window.scrollTo(0, entry.shelfY ?? anchorY);
   }
+
+  function plainClick(e) {
+    return !e.defaultPrevented && e.button === 0 && !e.ctrlKey && !e.metaKey &&
+      !e.shiftKey && !e.altKey;
+  }
+
+  function visitPanelItem(name, target) {
+    const href = "#collection/" + name + "/" + target;
+    if (href === location.hash) return;
+    const back = history.state?.backToPassage;
+    const shelfY = scrollY;
+    history.replaceState({ ...history.state, shelfY }, "");
+    const backToPassage = back?.steps ? { ...back, steps: back.steps + 1 } : back;
+    navigate(href, { shelfY, backToPassage }, true);
+  }
+
   library.addEventListener("click", e => {
     const a = e.target.closest("a");
-    if (!a || e.defaultPrevented || e.button !== 0 || e.ctrlKey || e.metaKey ||
-        e.shiftKey || e.altKey) return;
+    if (!a || !plainClick(e)) return;
     const href = a.getAttribute("href");
+    if (!href) return;
     history.replaceState({ ...history.state, shelfY: scrollY, focusLink: href }, "");
     if (!href.startsWith("#") || href === location.hash) return;
     e.preventDefault();
+    if (a === passageReturn) {
+      const steps = history.state?.backToPassage?.steps;
+      if (steps && history.length > steps) history.go(-steps);
+      else navigate(href);
+      return;
+    }
     const fromCollection = location.hash;
     const destination = a.dataset.startAt ? { startAt: Number(a.dataset.startAt) } :
       a.closest("#shelves") ? { focusLink: href } :
       /^#(?:p\d+|round-\d+)$/.test(href) ? { fromCollection, shelfY: scrollY, focusLink: href } : null;
     navigate(href, destination);
+  });
+  detail.addEventListener("click", e => {
+    const link = e.target.closest('a[href^="#collection/"]');
+    if (!link || !plainClick(e)) return;
+    e.preventDefault();
+    const href = link.getAttribute("href");
+    const label = href.startsWith("#collection/album/") ? "Back to race" : "Back to story";
+    history.replaceState({ ...history.state, passageY: detail.scrollTop }, "");
+    navigate(href, { backToPassage: { hash: location.hash, steps: 1, label } });
   });
 
   function indexLink(title, href, label) {
@@ -968,26 +1036,27 @@
     "last-word": 33,
     finale: 44,
   };
-  const referencePages = {
-    album: "album", engineering: "anatomy", archive: "archive", credits: "archive", radio: "radio",
-  };
-  function readLocation() {
+  function collectionAlias(hash) {
+    const aliases = {
+      "#collection/races": "#collection", "#collection/reference": "#collection",
+      "#album": "#collection/album", "#engineering": "#collection/engineering",
+      "#archive": "#collection/results", "#results": "#collection/results",
+      "#credits": "#collection/results/credits", "#radio": "#collection/radio",
+      "#contributor": "#collection/contributor",
+    };
+    if (Object.hasOwn(aliases, hash)) return aliases[hash];
+    if (/^#album-(?:r\d{2}|t0[1-3])$/.test(hash)) return "#collection/album/" + hash.slice(1);
+    if (/^#(?:car|power|aero|rear|macarena|interactive-studies|note-(?:power|aero|rear|macarena))$/.test(hash))
+      return "#collection/engineering/" + hash.slice(1);
+    return hash;
+  }
+  function readLocation(keepFocus = false) {
     if (rest.open) rest.close();
     if (detail.open) detail.close();
-    activeHash = location.hash;
-    if (["#collection/races", "#collection/reference"].includes(activeHash)) {
-      history.replaceState(history.state, "", "#collection");
-      activeHash = location.hash;
-    }
+    activeHash = collectionAlias(location.hash);
+    if (activeHash !== location.hash) history.replaceState(history.state, "", activeHash);
     const h = activeHash.slice(1);
     stop();
-    const reference = Object.hasOwn(referencePages, h) ? referencePages[h] :
-      (/^album-(?:r\d{2}|t0[1-3])$/.test(h) ? "album" :
-      /^note-(?:power|aero|rear|macarena)$/.test(h) ? "anatomy" : "");
-    if (reference) {
-      location.replace(reference + ".html" + activeHash);
-      return;
-    }
     const replay = h === "start" || h === "garage";
     if (replay || !h || h === "cover" || h === "top") {
       openingVisit = true;
@@ -996,8 +1065,19 @@
       if (replay) window.SeasonCover.start(true);
       return;
     }
-    if (collectionRoutes.has(h)) {
-      openCollection(h);
+    const route = collectionRoute(activeHash);
+    if (route) {
+      if (route.name === "album" && location.search) {
+        const url = new URL(location.href);
+        const from = url.searchParams.get("from");
+        if (/^round-(?:0[1-9]|1[0-9]|2[0-3])$/.test(from)) {
+          url.searchParams.delete("from");
+          history.replaceState({
+            ...history.state, backToPassage: { hash: "#" + from, steps: 0, label: "Back to race" },
+          }, "", url);
+        }
+      }
+      openCollection(activeHash, keepFocus);
       return;
     }
     const state = history.state || {};
@@ -1029,15 +1109,21 @@
       openingVisit = false;
       showRoute(state.linePosition);
     } else {
-      const shelf = state.fromCollection?.slice(1);
-      openCollection(collectionRoutes.has(shelf) ? shelf : "collection");
+      const from = collectionAlias(state.fromCollection || "");
+      openCollection(collectionRoute(from) ? from : "#collection");
     }
     showDetail(n);
   }
   $("#shortcut").addEventListener("click", e => {
-    if (e.button !== 0 || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
+    if (!plainClick(e)) return;
     e.preventDefault();
     exitToCollection();
+  });
+  brand.addEventListener("click", e => {
+    if (!plainClick(e)) return;
+    e.preventDefault();
+    suspend();
+    navigate("#cover");
   });
   $("#skip-opening").addEventListener("click", () => window.SeasonCover.skip());
   $("#detail-close").addEventListener("click", closePassage);

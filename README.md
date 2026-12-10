@@ -8,13 +8,13 @@
 
 **[打开纪念册](https://joydivisor.github.io/f1-2026/)** · **[Joydivisor 个人主页](https://joydivisor.github.io/)** · **[English introduction](#english)** · **[反馈问题](https://github.com/Joydivisor/f1-2026/issues)**
 
-> 纪念册依据 Roger Gong 整理的《2026 F1 Season Memory Book》Sequence Edition 制作。
+> 纪念册依据 Roger Gong 整理的《2026 F1 Season Memory Book》Sequence Edition 制作。网页版本与原册署名见 [Contributor](index.html#collection/contributor)。
 
 ![初版 2026 F1 赛季纪念册首页，背景为夜间驶过亚斯码头赛道的 Red Bull 赛车](docs/season-preview.webp)
 
 ## 沿赛车线阅读
 
-[打开目录](index.html#collection)可直达 23 站赛记、赛季故事、相册、工程、赛果和无线电。原册和逐页索引位于 **Story**。[从五盏红灯开始](index.html#start)可以重播开场，选定赛车后用滚轮、轻扫或方向键沿赛车线阅读。用 **Read this stop** 打开赛记，点图片则直接放大。阅读中随时点 **Exit to Collection**，之后从目录的 **Continue Reading** 回到浏览器中保存的位置。开场可跳过，系统开启减少动态效果时直接显示封面。
+[打开目录](index.html#collection)可直达 23 站赛记、赛季故事、相册、工程、赛果和无线电。栏目在同一目录内切换，原册和逐页索引位于 **Story**。[从五盏红灯开始](index.html#start)可以重播开场，选定赛车后用滚轮、轻扫或方向键沿赛车线阅读。用 **Read this stop** 打开赛记，点图片则直接放大。阅读中随时点 **Exit to Collection**，之后从目录的 **Continue Reading** 回到浏览器中保存的位置。开场可跳过，系统开启减少动态效果时直接显示封面。
 
 [原册 58 页](spreads.html#p1) · [赛车模型、作者与许可](assets/cars/CREDITS.md) · [阅读字体与许可](assets/fonts/sequence/)
 
@@ -31,11 +31,11 @@
 
 | 入口 | 地址 |
 | --- | --- |
-| 巴塞罗那季前试车 | [赛季开篇](https://joydivisor.github.io/f1-2026/season.html#winter) · [冬测相册](https://joydivisor.github.io/f1-2026/album.html#album-t01) |
-| 前后翼联动与翻转 | [全车 Straight Mode](https://joydivisor.github.io/f1-2026/anatomy.html) · [Macarena Effect](https://joydivisor.github.io/f1-2026/anatomy.html#macarena) |
-| 墨西哥城大奖赛 | [分站赛记](https://joydivisor.github.io/f1-2026/season.html#round-19) · [分站相册](https://joydivisor.github.io/f1-2026/album.html#album-r19) |
-| 阿布扎比收官战 | [收官赛记](https://joydivisor.github.io/f1-2026/season.html#round-23) · [收官相册](https://joydivisor.github.io/f1-2026/album.html#album-r23) |
-| 赛季档案 | [积分与赛果](https://joydivisor.github.io/f1-2026/archive.html) · [车队无线电](https://joydivisor.github.io/f1-2026/radio.html) |
+| 巴塞罗那季前试车 | [赛季开篇](https://joydivisor.github.io/f1-2026/season.html#winter) · [冬测相册](https://joydivisor.github.io/f1-2026/#collection/album/album-t01) |
+| 前后翼联动与翻转 | [全车 Straight Mode](https://joydivisor.github.io/f1-2026/#collection/engineering) · [Macarena Effect](https://joydivisor.github.io/f1-2026/#collection/engineering/macarena) |
+| 墨西哥城大奖赛 | [分站赛记](https://joydivisor.github.io/f1-2026/season.html#round-19) · [分站相册](https://joydivisor.github.io/f1-2026/#collection/album/album-r19) |
+| 阿布扎比收官战 | [收官赛记](https://joydivisor.github.io/f1-2026/season.html#round-23) · [收官相册](https://joydivisor.github.io/f1-2026/#collection/album/album-r23) |
+| 赛季档案 | [积分与赛果](https://joydivisor.github.io/f1-2026/#collection/results) · [车队无线电](https://joydivisor.github.io/f1-2026/#collection/radio) |
 
 ## 本地运行
 
@@ -52,13 +52,13 @@ python -m http.server 8000
 ## 项目结构
 
 ```text
-index.html                       纪念册封面
+index.html                       纪念册封面、目录及栏目内容
 line.js, line-score.js           赛车线、阅读位置与公共目录
-season.html, album.html          赛季旧链接与分站相册
+season.html, legacy-section.js   旧版入口与分站链接
 spreads.html, sequence.js        58 页原册
-anatomy.html, engineering.js     工程笔记与交互图解
-archive.html, radio.html         积分、赛果、资料来源与车队无线电
-styles.css, site.js              相册与资料页的样式和交互
+engineering.js                  工程图解与活动部件
+collection.js, collection.css    栏目样式、相册和积分图交互
+brand.css                       全站 Season Memory 标识
 icons.css, photo-viewer.js        共用图标与照片预览
 assets/                          照片、技术图版、字体与标识
 docs/season-preview.webp          README 封面预览
@@ -66,8 +66,8 @@ docs/season-preview.webp          README 封面预览
 
 ## 素材与资料来源
 
-- **赛事与无线电**资料链接至 Formula 1 官方赛果、赛事报道和视频。技术章节另列 FIA 技术说明以及相关车队和厂商资料。[站内资料来源](https://joydivisor.github.io/f1-2026/archive.html#credits)
-- **摄影**来源包括 Formula 1 和 Audi Revolut F1 Team 的媒体资料库。相册卡片和大图预览均可跳到对应来源。[相册](https://joydivisor.github.io/f1-2026/album.html)
+- **赛事与无线电**资料链接至 Formula 1 官方赛果、赛事报道和视频。技术章节另列 FIA 技术说明以及相关车队和厂商资料。[站内资料来源](https://joydivisor.github.io/f1-2026/#collection/results/credits)
+- **摄影**来源包括 Formula 1 和 Audi Revolut F1 Team 的媒体资料库。相册卡片和大图预览均可跳到对应来源。[相册](https://joydivisor.github.io/f1-2026/#collection/album)
 - **字体**为 Tomorrow、Space Grotesk 与 IBM Plex Mono，许可文件随字体一同附上。[字体与许可](assets/fonts/)
 
 ## 部署
@@ -86,18 +86,18 @@ GitHub Pages 从 `main` 分支的仓库根目录发布。推送到 `main` 后，
 
 In Anatomy, switch a full car between Corner Mode and Straight Mode, scrub the Macarena rear-wing flip, or explore the hybrid power unit and wing assemblies. The site runs as static HTML, CSS and JavaScript. For local preview, open `index.html` or run `python -m http.server 8000` from the repository root.
 
-Original software, interface and project documentation are licensed under **GPL-3.0-only**. Third-party materials retain their respective rights and terms. [Read the yearbook](https://joydivisor.github.io/f1-2026/) · [Source notes](https://joydivisor.github.io/f1-2026/archive.html#credits) · [License](LICENSE)
+Original software, interface and project documentation are licensed under **GPL-3.0-only**. Third-party materials retain their respective rights and terms. [Read the yearbook](https://joydivisor.github.io/f1-2026/) · [Source notes](https://joydivisor.github.io/f1-2026/#collection/results/credits) · [License](LICENSE)
 
 Copyright © 2026 Joydivisor.
 
 ## Racing line edition credits
 
-The small photographic impressions on the racing line use the credited photographs already in the [season album](album.html). The Melbourne visor comes from Roger’s page 10. The Monaco balconies and street use Audi frames 10248 and 9187. The Silverstone portrait and Ferrari service detail use pages 20 and 21. The Zandvoort wheel and Monza braking board use Audi frames 15838 and 16909. The closing trophy comes from page 47. Each detail uses a cropped, single-colour treatment with a feathered edge.
+The small photographic impressions on the racing line use the credited photographs already in the [season album](index.html#collection/album). The Melbourne visor comes from Roger’s page 10. The Monaco balconies and street use Audi frames 10248 and 9187. The Silverstone portrait and Ferrari service detail use pages 20 and 21. The Zandvoort wheel and Monza braking board use Audi frames 15838 and 16909. The closing trophy comes from page 47. Each detail uses a cropped, single-colour treatment with a feathered edge.
 
 Roger Gong created the original English *2026 F1 Season Memory Book — Sequence Edition*. Joydivisor adapted the book for the web. This reading edition builds on the six original commits through `73dc4e1388258a5b4501f6ab852ef3554a0d4188`. [Original web edition](https://joydivisor.github.io/f1-2026/) · [Upstream repository](https://github.com/Joydivisor/f1-2026)
 
-- Race classifications, photographs and radio references are credited in the [archive](archive.html#credits), [photo album](album.html) and [broadcast index](radio.html). Photography includes material from Formula 1 and Audi Revolut F1 Team. Each enlarged photograph retains its source link.
-- The [engineering notebook](anatomy.html) pairs observational drawings and schematics with their reference images and sources. The interactive models are interpretive illustrations.
+- Race classifications, photographs and radio references are credited in the [archive](index.html#collection/results/credits), [photo album](index.html#collection/album) and [broadcast index](index.html#collection/radio). Photography includes material from Formula 1 and Audi Revolut F1 Team. Each enlarged photograph retains its source link.
+- The [engineering notebook](index.html#collection/engineering) pairs observational drawings and schematics with their reference images and sources. The interactive models are interpretive illustrations.
 - Tomorrow, Space Grotesk and IBM Plex Mono are bundled with their [font licenses](assets/fonts/). The responsive edition also bundles OFL-licensed subsets of Orbitron, Titillium Web, Noto Serif Display and Caveat. The racing-line edition uses the book’s original static Orbitron (800) and Caveat (500) outlines. These Latin web subsets are named Memory Book Display and Memory Book Hand, respectively. Cover lettering comes directly from the first print plate. Their licenses are in [the sequence font directory](assets/fonts/sequence/).
 - Original software, interface and documentation are licensed under [GPL-3.0-only](LICENSE). Photographs, original notebook plates, brand marks and fonts retain their respective rights and terms.
 

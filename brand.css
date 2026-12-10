@@ -1,0 +1,45 @@
+@font-face {
+  font-family: "Season Memory Wordmark";
+  src: url("assets/fonts/space-grotesk.woff2") format("woff2");
+  font-weight: 300 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Season Memory Mark";
+  src: url("assets/fonts/tomorrow-black-italic.ttf") format("truetype");
+  font-style: italic;
+  font-weight: 900;
+  font-display: swap;
+}
+
+.site-brand {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: .8em;
+  min-height: 44px;
+  color: inherit;
+  font: 600 clamp(.88rem, 1.6vw, 1.25rem)/1 "Season Memory Wordmark", Arial, sans-serif;
+  letter-spacing: -.04em;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.site-brand-mark {
+  display: inline-block;
+  padding-right: .64em;
+  border-right: 1px solid color-mix(in srgb, currentColor 27%, transparent);
+  color: var(--brand-mark, #91382d);
+  font: italic 900 1.2em/1 "Season Memory Mark", Arial, sans-serif;
+  letter-spacing: -.04em;
+}
+.site-brand:hover .site-brand-mark { color: var(--brand-hover, #b3443a); }
+
+.section-redirect {
+  margin: 0;
+  padding: 1rem 5vw;
+  background: #f5f3ed;
+  color: #202329;
+  font-family: "Season Memory Wordmark", Arial, sans-serif;
+}
+.section-redirect main { padding-block: 2rem; }
+.section-redirect main a { color: #91382d; }

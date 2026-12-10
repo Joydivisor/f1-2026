@@ -1,77 +1,6 @@
 (() => {
   "use strict";
 
-  const source = new URLSearchParams(location.search).get("from");
-  if (document.body.dataset.page === "album" && /^round-(0[1-9]|1[0-9]|2[0-3])$/.test(source)) {
-    const imprint = document.querySelector(".imprint");
-    const icon = document.createElement("span");
-    icon.className = "icon icon--back";
-    icon.setAttribute("aria-hidden", "true");
-    imprint.href = "index.html#" + source;
-    imprint.replaceChildren(icon, "Back to race");
-    imprint.setAttribute("aria-label", "Back to the race story");
-    const referrer = document.referrer && new URL(document.referrer);
-    const reader = new URL(imprint.href);
-    const readerFolder = new URL("./", reader).pathname;
-    if (history.state?.raceAlbumDepth == null && referrer?.origin === reader.origin &&
-        [reader.pathname, readerFolder].includes(referrer.pathname)) {
-      history.replaceState({ ...history.state, raceAlbumDepth: 1 }, "");
-    }
-    imprint.addEventListener("click", event => {
-      const depth = history.state?.raceAlbumDepth;
-      if (!depth || history.length <= depth || event.button !== 0 || event.ctrlKey ||
-          event.metaKey || event.shiftKey || event.altKey) return;
-      event.preventDefault();
-      history.go(-depth);
-    });
-  }
-
-  const progressBar = document.querySelector(".topbar");
-  let progressFrame = 0;
-
-  function updateProgress() {
-    progressFrame = 0;
-    const scrollable = document.documentElement.scrollHeight - window.innerHeight;
-    const progress = scrollable > 0 ? Math.max(0, Math.min(1, window.scrollY / scrollable)) : 0;
-    progressBar.style.setProperty("--read-progress", progress);
-  }
-
-  function scheduleProgress() {
-    if (!progressFrame) progressFrame = requestAnimationFrame(updateProgress);
-  }
-
-  if (!document.querySelector(".reader-stage")) {
-    window.addEventListener("scroll", scheduleProgress, { passive: true });
-    window.addEventListener("resize", scheduleProgress);
-    document.addEventListener("toggle", scheduleProgress, true);
-    document.querySelector("main").addEventListener("load", scheduleProgress, true);
-    scheduleProgress();
-  }
-
-  const contents = document.querySelector(".contents");
-  const contentsButton = contents.querySelector("summary");
-  document.addEventListener("keydown", event => {
-    if (event.key === "Escape" && contents.open) {
-      contents.open = false;
-      contentsButton.focus();
-    }
-  });
-  document.addEventListener("click", event => {
-    if (contents.open && (!contents.contains(event.target) || event.target.closest(".contents-sheet a"))) {
-      contents.open = false;
-    }
-  });
-  contents.addEventListener("focusout", event => {
-    if (event.relatedTarget && !contents.contains(event.relatedTarget)) contents.open = false;
-  });
-
-  function revealRace() {
-    const race = document.getElementById(location.hash.slice(1));
-    if (race?.matches("details.race")) race.open = true;
-  }
-  window.addEventListener("hashchange", revealRace);
-  revealRace();
-
   function setUpAlbumMenu(picker) {
     const field = picker.closest(".album-select");
     const trigger = field.querySelector(".event-picker");
@@ -156,7 +85,7 @@
       const { top, bottom } = trigger.getBoundingClientRect();
       const viewportBottom = window.visualViewport ? visualViewport.offsetTop + visualViewport.height : innerHeight;
       const roomBelow = viewportBottom - bottom - 18;
-      const roomAbove = top - progressBar.getBoundingClientRect().bottom - 18;
+      const roomAbove = top - document.querySelector("#shelves").getBoundingClientRect().bottom - 18;
       const above = roomBelow < 290 && roomAbove > roomBelow;
       const height = Math.min(342, Math.max(92, (above ? roomAbove : roomBelow) - 60));
       menu.toggleAttribute("data-above", above);
@@ -236,54 +165,44 @@
     return sync;
   }
 
-  function setUpAlbum(album) {
-    const controls = album.querySelector(".album-controls");
+  function setUpAlbum(section, visit) {
+    const controls = section.querySelector(".album-controls");
     const picker = controls.querySelector("select");
-    const events = [...album.querySelectorAll("[data-album-event]")];
+    const events = [...section.querySelectorAll("[data-album-event]")];
     const previous = controls.querySelector('[data-album-step="-1"]');
     const next = controls.querySelector('[data-album-step="1"]');
     const syncMenu = setUpAlbumMenu(picker);
     let selected = -1;
 
-    function showEvent(index, writeHash = false) {
+    function showEvent(fragment) {
+      const index = Math.max(0, events.findIndex(entry => entry.id === fragment));
+      if (index === selected) return;
       selected = index;
       events.forEach((entry, i) => { entry.hidden = i !== selected; });
       picker.value = events[selected].id;
       syncMenu();
       previous.disabled = selected === 0;
       next.disabled = selected === events.length - 1;
-      const hash = "#" + picker.value;
-      if (writeHash && hash !== location.hash) {
-        const depth = history.state?.raceAlbumDepth;
-        history.pushState(depth ? { raceAlbumDepth: depth + 1 } : null, "", hash);
-      }
-      scheduleProgress();
     }
 
-    function fromFragment() {
-      const index = events.findIndex(entry => "#" + entry.id === location.hash);
-      showEvent(Math.max(index, 0));
-      if (index >= 0) requestAnimationFrame(() => album.scrollIntoView({ block: "start" }));
-    }
-
+    picker.addEventListener("change", () => visit(picker.value));
+    previous.addEventListener("click", () => visit(events[selected - 1].id));
+    next.addEventListener("click", () => visit(events[selected + 1].id));
     controls.hidden = false;
-    picker.addEventListener("change", () => showEvent(picker.selectedIndex, true));
-    previous.addEventListener("click", () => showEvent(selected - 1, true));
-    next.addEventListener("click", () => showEvent(selected + 1, true));
-    window.addEventListener("hashchange", fromFragment);
-    fromFragment();
+    return showEvent;
   }
 
-  function setUpChart(chart) {
-    const chartControl = document.querySelector(".chart-control");
+  function setUpChart(section) {
+    const chart = section.querySelector(".chart");
+    const chartControl = section.querySelector(".chart-control");
     const chartInput = chartControl.querySelector("input");
     const chartOutput = chartControl.querySelector("output");
     const curves = [...chart.querySelectorAll("[data-points]")];
     const series = curves.map(line => line.dataset.points.split(",").map(Number));
     const dots = [...chart.querySelectorAll(".chart-highlight")];
     const cursor = chart.querySelector(".chart-cursor");
-    const scores = [...document.querySelectorAll("[data-chart-score]")];
-    const raceNames = [...document.querySelectorAll("[data-round-name]")].map(link => link.textContent);
+    const scores = [...section.querySelectorAll("[data-chart-score]")];
+    const raceNames = [...section.querySelectorAll("[data-round-name]")].map(link => link.textContent);
     const minX = 52, maxX = 956;
 
     function showRound() {
@@ -314,9 +233,35 @@
     showRound();
   }
 
-  const album = document.querySelector("#album");
-  const chart = document.querySelector(".chart");
+  window.createCollectionPanels = (container, visit) => {
+    const panels = new Map();
+    let active;
 
-  if (album) setUpAlbum(album);
-  if (chart) setUpChart(chart);
+    return (name, target) => {
+      if (!panels.has(name)) {
+        const template = document.getElementById("collection-" + name);
+        const panel = document.createElement("div");
+        panel.className = "collection-panel";
+        panel.dataset.section = name;
+        panel.hidden = true;
+        panel.append(template.content.cloneNode(true));
+
+        const change = fragment => visit(name, fragment);
+        let show = fragment => fragment ? panel.querySelector("#" + CSS.escape(fragment)) : null;
+        if (name === "album") show = setUpAlbum(panel, change);
+        if (name === "engineering") show = window.setUpEngineering(panel, change);
+        if (name === "results") setUpChart(panel);
+
+        container.append(panel);
+        panels.set(name, { panel, show });
+      }
+      const entry = panels.get(name);
+      if (active !== entry) {
+        if (active) active.panel.hidden = true;
+        active = entry;
+        entry.panel.hidden = false;
+      }
+      return { panel: entry.panel, anchor: entry.show(target) };
+    };
+  };
 })();

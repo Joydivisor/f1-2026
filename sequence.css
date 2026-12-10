@@ -128,12 +128,29 @@ button:disabled {
   aspect-ratio: 10/7;
   background: var(--paper);
 }
-/* Reserve a row for the exit when the side margins are too narrow. */
-@media (max-width: calc((100vh - 80px) * 1.42857 + 300px)) {
+/* Keep the brand and exit clear of the spread when the side margins are narrow. */
+@media (max-width: calc((100vh - 80px) * 1.42857 + 420px)) {
   .scene {
     --spread-top: var(--book-nav-height);
     --spread-insets: calc(var(--spread-top) + 52px);
   }
+}
+.book-brand {
+  position: fixed;
+  z-index: 5;
+  left: max(12px, env(safe-area-inset-left));
+  top: max(8px, env(safe-area-inset-top));
+}
+.book-brand, .garage-top .site-brand {
+  --brand-mark: #cf776b;
+  --brand-hover: #ea9385;
+  color: #f4f0e8;
+}
+body[data-view="garage"] .book-brand { display: none; }
+body:is([data-view="rest"], [data-view="collection"]) .book-brand {
+  --brand-mark: #91382d;
+  --brand-hover: #b3443a;
+  color: #202329;
 }
 .plate > svg,
 #inspection svg {
@@ -275,7 +292,7 @@ body[data-view="garage"] #specimen {
   padding-right: max(0px, calc(138px + max(8px, env(safe-area-inset-right)) - 5vw));
   gap: .65rem;
 }
-@media (max-width: 365px) {
+@media (max-width: 520px) {
   .garage-top {
     flex-direction: column;
     align-items: flex-start;
@@ -406,6 +423,7 @@ dialog h2 {
 #collection {
   max-width: 1600px;
   margin: auto;
+  padding-top: max(62px, 7vw);
 }
 .collection-head {
   border-top: 2px solid #25262a;
@@ -798,7 +816,7 @@ dialog h2 {
     min-height: 570px;
   }
   .garage-title {
-    top: 15%;
+    top: max(98px, 15%);
   }
   .garage-title > p:last-child {
     font-size: 0.88rem;
@@ -899,7 +917,7 @@ dialog h2 {
     top: 12px;
   }
   .garage-title {
-    top: 15%;
+    top: max(104px, 15%);
   }
   .garage-title h1 {
     font-size: clamp(26px, 8vw, 38px);

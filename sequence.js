@@ -335,7 +335,7 @@
       if (page.study)
         detail =
           paragraphs(page.typeLines.slice(2).filter((s) => s.length > 32)) +
-          '<a class="detail-link" href="anatomy.html#' +
+          '<a class="detail-link" href="index.html#collection/engineering/' +
           esc(page.study) +
           '">Explore the engineering study →</a>';
       else if ([51, 52, 53].includes(page.n)) {
@@ -450,7 +450,7 @@
       .map((s) => '<div class="credit">' + esc(s) + "</div>")
       .join("");
     const notebook = page.study
-      ? '<a class="detail-link" href="anatomy.html#' +
+      ? '<a class="detail-link" href="index.html#collection/engineering/' +
         esc(page.study) +
         '">Explore the engineering study →</a>'
       : "";
@@ -680,17 +680,17 @@
         "Engineering notebook",
         [5, 6, 7, 32, 58]
           .map((n) => pageLink(pages[n - 1]))
-          .concat('<a href="anatomy.html">Interactive studies ↗</a>'),
+          .concat('<a href="index.html#collection/engineering">Interactive studies ↗</a>'),
       ) +
       list(
         "Radio & commentary",
         [10, 39, 42, 46, 56, 57]
           .map((n) => pageLink(pages[n - 1]))
-          .concat('<a href="radio.html">Broadcast index ↗</a>'),
+          .concat('<a href="index.html#collection/radio">Broadcast index ↗</a>'),
       ) +
       list("Photographs & records", [
-        '<a href="album.html">The photo album ↗</a>',
-        '<a href="archive.html">Results and standings ↗</a>',
+        '<a href="index.html#collection/album">The photo album ↗</a>',
+        '<a href="index.html#collection/results">Results and standings ↗</a>',
         ...pages.slice(49, 55).map(pageLink),
       ]) +
       list("All 58 spreads", pages.map(pageLink));
@@ -767,7 +767,7 @@
     $("[data-action=hub]").hidden = !saved.finished;
     const link = $("#study-link");
     link.hidden = !p.study;
-    if (p.study) link.href = "anatomy.html#" + p.study;
+    if (p.study) link.href = "index.html#collection/engineering/" + p.study;
     $("#source-list").hidden = !p.urls.length;
     $("#source-list").open = false;
     $("#source-list nav").innerHTML = p.urls
