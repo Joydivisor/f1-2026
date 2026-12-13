@@ -926,10 +926,16 @@
     return symbol;
   }
   function photosFor(page) {
-    return page.images.map(photo => ({
-      src: photo.src, alt: photo.alt || page.title,
-      source: "spreads.html#p" + page.n, credit: "Original page " + page.n,
-    }));
+    const template = page.kind === "note" ? $("#collection-engineering") : $("#collection-album");
+    return page.images.map(photo => {
+      const path = photo.src.replace("assets/sequence/", "assets/album/notebook-");
+      const match = template.content.querySelector('[data-photo][href="' + CSS.escape(path) + '"]');
+      return {
+        src: photo.src, alt: photo.alt || page.title,
+        source: match?.dataset.source || page.urls?.[0]?.[1],
+        credit: match?.dataset.credit,
+      };
+    });
   }
   function passageHash(p) {
     return p.round ? "#round-" + pad(p.round) : "#p" + p.n;
@@ -967,6 +973,10 @@
       album.href = "#collection/album/album-r" + pad(p.round);
       album.append(icon("next"));
       actions.append(album);
+      const radio = make("a", "", "Team radio ");
+      radio.href = "#collection/radio/round-" + pad(p.round);
+      radio.append(icon("next"));
+      actions.append(radio);
     }
     if (mode === "collection" && score.marks.some(mark => mark.page === n)) {
       const follow = make("button", "", "Follow the line from here ");
@@ -987,18 +997,14 @@
       study.append(icon("next"));
       actions.append(study);
     }
-    body.append(actions);
     if (p.urls?.length) {
-      const refs = make("details"),
-        summary = make("summary", "", "Sources");
-      refs.append(summary);
-      for (const [label, url] of p.urls) {
-        const a = make("a", "", label);
-        a.href = url;
-        refs.append(a, document.createElement("br"));
-      }
-      body.append(refs);
+      const source = make("button", "", "Source");
+      source.type = "button";
+      source.addEventListener("click", () => window.SeasonSources.open(source,
+        p.urls.map(([title, url]) => ({ title, url }))));
+      actions.append(source);
     }
+    body.append(actions);
     if (rest.open) rest.close();
     detail.showModal();
     detail.scrollTop = history.state?.passageY || 0;
@@ -1155,7 +1161,7 @@
     if (!link || !plainClick(e)) return;
     e.preventDefault();
     const href = link.getAttribute("href");
-    const label = href.startsWith("#collection/album/") ? "Back to race" : "Back to story";
+    const label = location.hash.startsWith("#round-") ? "Back to race" : "Back to story";
     history.replaceState({ ...history.state, passageY: detail.scrollTop }, "");
     navigate(href, { backToPassage: { hash: location.hash, steps: 1, label } });
   });
@@ -1262,6 +1268,7 @@
     return hash;
   }
   function readLocation(keepFocus = false) {
+    $("#radio audio")?.pause();
     if (rest.open) rest.close();
     if (detail.open) detail.close();
     activeHash = collectionAlias(location.hash);

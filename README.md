@@ -25,7 +25,8 @@
 - **慢放后翼翻转**。用滑杆逐段观察 Ferrari、Red Bull 和 McLaren 的 Macarena 翻翼示意，并翻阅原册的 14 张技术图版。
 - **按比赛周末翻相册**。搜索分站或季前测试，打开大图后可用左右边缘的箭头或键盘方向键翻页。
 - **查赛果与积分**。移动积分图的滑杆可以回看争冠走势，也可展开分站赛果和最终排名。
-- **重听赛季里的声音**。从 Radio 页打开精选的车队通话片段和赛事来源。
+- **重听赛季里的声音**。Radio 为 23 站比赛各选了一段车队通话，配有现场原话和背景短评。前四站附官方 Radio Rewind 回顾，从加拿大站起可直接播放 19 段录音。
+- **在原处查阅来源**。点击 Source，在站内查看相关照片、录音、赛报摘录或资料说明。关闭来源窗就能继续阅读，也可以在新窗口打开原文。
 
 ## 从这些时刻开始
 
@@ -58,6 +59,8 @@ season.html, legacy-section.js   旧版入口与分站链接
 spreads.html, sequence.js        58 页原册
 engineering.js                  工程图解与活动部件
 collection.js, collection.css    栏目样式、相册和积分图交互
+radio.js                         分站无线电选段、解读与播放器
+source.js, source.css            站内来源预览和返回位置
 brand.css                       全站 Season Memory 标识
 icons.css, photo-viewer.js        共用图标与照片预览
 assets/                          照片、技术图版、字体与标识
@@ -66,8 +69,9 @@ docs/season-preview.webp          README 封面预览
 
 ## 素材与资料来源
 
-- **赛事与无线电**资料链接至 Formula 1 官方赛果、赛事报道和视频。技术章节另列 FIA 技术说明以及相关车队和厂商资料。[站内资料来源](https://joydivisor.github.io/f1-2026/#collection/results/credits)
-- **摄影**来源包括 Formula 1 和 Audi Revolut F1 Team 的媒体资料库。相册卡片和大图预览均可跳到对应来源。[相册](https://joydivisor.github.io/f1-2026/#collection/album)
+- **赛事和技术**资料来自 Formula 1 官方赛果、赛事报道和视频，以及 FIA、车队和厂商的技术说明。[站内资料来源](https://joydivisor.github.io/f1-2026/#collection/results/credits)
+- **车队无线电**前四站的原话取自 Formula 1 官方赛报。其余 19 站按 [OpenF1](https://openf1.org/docs/#team-radio) 记录的 F1 Live Timing 文件名核对，播放器从 [F1Archive](https://f1archive.org/) 和 [TracingInsights](https://github.com/TracingInsights/2026) 读取录音。[分站通话](https://joydivisor.github.io/f1-2026/#collection/radio)
+- **摄影**来源包括 Formula 1 和 Audi Revolut F1 Team 的媒体资料库。相册卡片和大图预览均可在 Source 查看对应出处。[相册](https://joydivisor.github.io/f1-2026/#collection/album)
 - **字体**为 Tomorrow、Space Grotesk 与 IBM Plex Mono，许可文件随字体一同附上。[字体与许可](assets/fonts/)
 
 ## 部署
@@ -82,7 +86,9 @@ GitHub Pages 从 `main` 分支的仓库根目录发布。推送到 `main` 后，
 
 ## English
 
-**The Season I Won’t Forget** is a 2026 Formula 1 yearbook adapted from the Sequence Edition. It follows **23 Grands Prix** in six chapters, with **151 photos across 26 event albums**, a results archive and a selection of team radio clips.
+**The Season I Won’t Forget** is a 2026 Formula 1 yearbook adapted from the Sequence Edition. It follows **23 Grands Prix** in six chapters, with **151 photos across 26 event albums**, a results archive and one team radio call from each race.
+
+[Radio](index.html#collection/radio) pairs each call with a short account of the moment. The first four quotes come from Formula 1 race reports and include links to Radio Rewind. From Montréal onwards, 19 recordings play in the reader via [F1Archive](https://f1archive.org/) and [TracingInsights](https://github.com/TracingInsights/2026). The Source window brings up the related media, extracts and credits without losing your place.
 
 In Anatomy, switch a full car between Corner Mode and Straight Mode, scrub the Macarena rear-wing flip, or explore the hybrid power unit and wing assemblies. The site runs as static HTML, CSS and JavaScript. For local preview, open `index.html` or run `python -m http.server 8000` from the repository root.
 

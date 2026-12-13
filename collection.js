@@ -260,6 +260,7 @@
         if (name === "album") show = setUpAlbum(panel, change);
         if (name === "engineering") show = window.setUpEngineering(panel, change);
         if (name === "results") setUpChart(panel);
+        if (name === "radio") show = window.setUpRadio(panel, change);
 
         container.append(panel);
         panels.set(name, { panel, show });

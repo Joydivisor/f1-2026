@@ -20,7 +20,7 @@
       </div>
       <div class="photo-dialog-caption">
         <p id="photo-title"></p>
-        <a hidden rel="noopener" target="_blank"></a>
+        <button type="button" hidden data-photo-source></button>
         <output aria-label="Photo position" aria-live="polite" class="photo-count" hidden></output>
       </div>
     </div>`;
@@ -28,7 +28,7 @@
   const stage = dialog.querySelector(".photo-stage");
   const status = dialog.querySelector(".photo-status");
   const caption = dialog.querySelector("#photo-title");
-  const origin = dialog.querySelector(".photo-dialog-caption a");
+  const origin = dialog.querySelector("[data-photo-source]");
   const close = dialog.querySelector("[data-photo-close]");
   const previous = stage.querySelector('[data-photo-step="-1"]');
   const next = stage.querySelector('[data-photo-step="1"]');
@@ -119,8 +119,8 @@
     stage.style.setProperty("--photo-ratio", ready.naturalWidth / ready.naturalHeight);
     caption.textContent = item.caption || item.alt;
     if (item.source) {
-      origin.href = item.source;
-      origin.textContent = item.credit || "Original source";
+      origin.dataset.sourceUrl = item.source;
+      origin.textContent = item.credit ? "Source · " + item.credit : "Source";
     }
     origin.hidden = !item.source;
     counter.hidden = queue.length <= 1;
@@ -131,6 +131,7 @@
 
   function present(entry) {
     if (!entry?.photos?.[entry.index]) return;
+    document.querySelector("#radio audio")?.pause();
     resetViewer();
     queue = entry.photos;
     if (!dialog.open) dialog.showModal();
@@ -166,8 +167,15 @@
   function fromHistory() {
     closing = false;
     const entry = history.state?.[historyKey];
+    // Closing a source above the viewer should not reload the same photograph.
+    if (dialog.open && entry && selected === entry.index && queue[selected]?.src === entry.photos[selected]?.src) return;
     if (entry) present(entry);
-    else if (dialog.open) dialog.close();
+    else if (dialog.open) {
+      dialog.close();
+      // The deferred close event can fire after the next control has received focus.
+      if (previousFocus?.isConnected) previousFocus.focus({ preventScroll: true });
+      previousFocus = null;
+    }
   }
 
   document.addEventListener("click", event => {
@@ -208,7 +216,6 @@
     if (dialog.open) return;
     resetViewer();
     queue = [];
-    if (previousFocus?.isConnected) previousFocus.focus({ preventScroll: true });
   });
   window.addEventListener("popstate", fromHistory);
   document.addEventListener("DOMContentLoaded", fromHistory, { once: true });

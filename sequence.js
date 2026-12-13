@@ -362,11 +362,11 @@
           page.urls
             .map(
               ([label, url]) =>
-                '<a class="detail-link" href="' +
+                '<button type="button" class="detail-link" data-source-url="' +
                 esc(url) +
-                '" target="_blank" rel="noreferrer">' +
+                '">Source · ' +
                 esc(label) +
-                " ↗</a>",
+                "</button>",
             )
             .join("") +
           inspectLink;
@@ -773,11 +773,11 @@
     $("#source-list nav").innerHTML = p.urls
       .map(
         ([s, url]) =>
-          '<a target="_blank" rel="noreferrer" href="' +
+          '<button type="button" data-source-url="' +
           esc(url) +
           '">' +
           esc(s || "Original source") +
-          " ↗</a>",
+          "</button>",
       )
       .join("");
     $("#transcript").open = false;
@@ -835,6 +835,7 @@
     if (inspect.open) inspect.close();
   }
   document.addEventListener("click", (e) => {
+    if (e.defaultPrevented || e.target.closest("[data-source-url], #source-dialog")) return;
     const b = e.target.closest("[data-action],[data-paint],#pause,a");
     if (b) {
       if (b.dataset.paint) {
@@ -916,6 +917,7 @@
       e.altKey ||
       options.open ||
       inspect.open ||
+      document.querySelector("#source-dialog[open]") ||
       !["read", "garage"].includes(view)
     );
   }

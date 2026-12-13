@@ -785,8 +785,8 @@
       lab.querySelector("[data-study-intro]").textContent = info.intro;
       lab.querySelector("#diagram-title").textContent = info.title;
       lab.querySelector("#diagram-desc").textContent = info.description;
-      lab.querySelector("[data-study-source]").href = info.links[0];
-      lab.querySelector("[data-study-rules]").href = info.links[1];
+      lab.querySelector("[data-study-source]").dataset.sourceUrl = info.links[0];
+      lab.querySelector("[data-study-rules]").dataset.sourceUrl = info.links[1];
       drawControls();
       slider.value = state().spread;
       changeSpread();

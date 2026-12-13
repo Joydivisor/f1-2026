@@ -35,10 +35,17 @@
 .collection-panel :is(h2,h3,h4,article,div)[tabindex="-1"]:focus { outline: none; }
 .collection-panel .source-link,
 .collection-panel .photo-credit,
-.lab-links a {
+.lab-links button {
   color: var(--accent);
   text-underline-offset: .19em;
 }
+
+.collection-panel button:is(.source-link,.photo-credit,[data-source-url]) {
+  padding: .15rem 0;
+  text-align: left;
+  text-decoration: underline;
+}
+.collection-panel button:is(.source-link,.photo-credit,[data-source-url]):hover { color: var(--ink); }
 
 .collection-panel .photo { min-width: 0; }
 .photo-frame {
@@ -312,22 +319,139 @@
 .source-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 1.15rem; }
 .source-list li { padding: .6rem 0; border-top: 1px solid var(--rule); overflow-wrap: anywhere; }
 
-.radio-inner { display: grid; grid-template-columns: minmax(0, .76fr) minmax(0, 1.24fr); align-items: start; gap: 1.35rem clamp(1.5rem, 5vw, 5rem); }
-.radio-inner .photo { max-width: 28rem; }
-.radio-list { border-top: 1px solid #94958f; }
-.radio-list li { border-bottom: 1px solid var(--rule); }
-.radio-list a {
+.radio-inner {
   display: grid;
-  grid-template-columns: minmax(5ch, 23%) 1fr auto;
-  align-items: baseline;
-  gap: .4rem .75rem;
-  min-height: 46px;
-  padding: .7rem 0;
-  text-decoration: none;
+  grid-template-columns: minmax(0, 1.55fr) minmax(20rem, 1fr);
+  gap: 1.5rem clamp(1.5rem, 5vw, 5rem);
+  align-items: start;
 }
-.radio-list a:hover { color: var(--accent); }
+.radio-top, .radio-index-head, .radio-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem;
+  min-height: 48px;
+  border-block: 1px solid var(--rule);
+  font-weight: 600;
+}
+#call-race { font: inherit; margin: 0; }
+.radio-steps { display: flex; }
+.radio-steps button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  color: var(--accent);
+  font-size: 1.2rem;
+}
+.radio-steps button:disabled { opacity: .28; cursor: default; }
+.radio-steps button:enabled:hover { background: var(--sheet); }
+.radio-lead {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 35%);
+  align-items: center;
+  gap: 1rem;
+  padding-block: clamp(1.25rem, 2.3vw, 2rem);
+}
+#call-quote {
+  margin: 0;
+  font: italic clamp(27px, 2.8vw, 46px)/1.15 NotoDisplay, Georgia, serif;
+  letter-spacing: -.035em;
+  text-wrap: balance;
+}
+#call-voice { margin-top: .8rem; color: var(--accent); font-weight: 600; }
+#call-photo { max-height: 12rem; object-fit: contain; }
+#call-note { max-width: 64ch; font-size: 1.075rem; }
+.radio-player {
+  display: flex;
+  align-items: center;
+  gap: .8rem;
+  margin-top: 1.2rem;
+  color: var(--accent);
+}
+#call-play {
+  width: 44px;
+  height: 44px;
+  flex: none;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--accent);
+  color: var(--paper);
+}
+#call-play:hover { background: #742126; }
+#call-play span {
+  margin-left: 3px;
+  border-block: 7px solid transparent;
+  border-left: 11px solid currentColor;
+}
+#call-play.playing span {
+  margin: 0;
+  width: 12px;
+  height: 14px;
+  border-block: none;
+  border-inline: 4px solid currentColor;
+}
+.radio-player input { flex: 1; min-width: 0; }
+.radio-time { font-variant-numeric: tabular-nums; white-space: nowrap; }
+#call-error { font-size: .9rem; color: var(--accent); }
+.radio-foot { margin-top: 1.2rem; border-bottom: none; }
+.radio-foot a { text-underline-offset: .19em; }
+.radio-foot a:hover, .radio-foot .icon, #call-number { color: var(--accent); }
+.radio-index { font-variant-numeric: tabular-nums; }
+.radio-list {
+  overflow: auto;
+  max-height: 368px;
+  scrollbar-color: #aaa89f transparent;
+  scrollbar-width: thin;
+  scroll-snap-type: y proximity;
+}
+.radio-list li { scroll-snap-align: start; }
+@media (max-height: 750px) { .radio-list { max-height: 276px; } }
+@media (min-height: 960px) { .radio-list { max-height: 460px; } }
+.radio-list button {
+  display: grid;
+  grid-template-columns: 2ch 1fr auto;
+  width: 100%;
+  align-items: center;
+  min-height: 46px;
+  padding: .55rem .65rem;
+  gap: .6rem;
+  text-align: left;
+  border-bottom: 1px solid var(--rule);
+}
+.radio-list button:focus-visible { outline-offset: -3px; }
+.radio-list button:is(:hover, [aria-current]) { background: var(--sheet); }
+.radio-list button[aria-current] {
+  color: var(--accent);
+  font-weight: 600;
+  box-shadow: inset 2px 0 var(--accent);
+}
 .radio-list small { color: var(--accent); }
-.radio-list .icon { color: var(--muted); }
+.radio-list button span:last-child { color: var(--muted); font-size: .91em; }
+.radio-list .has-audio span:nth-child(2)::after {
+  content: "";
+  display: inline-block;
+  width: 10px;
+  height: .86em;
+  margin-left: .5em;
+  vertical-align: -.06em;
+  color: var(--accent);
+  background: linear-gradient(currentColor 0 0) left center / 2px 40%,
+              linear-gradient(currentColor 0 0) center / 2px 100%,
+              linear-gradient(currentColor 0 0) right center / 2px 60%;
+  background-repeat: no-repeat;
+}
+@media (max-width: 950px) {
+  .radio-inner { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 530px) {
+  .radio-lead { grid-template-columns: minmax(0, 1fr) minmax(0, 30%); gap: .65rem; }
+  #call-quote { font-size: clamp(21px, 5.9vw, 29px); }
+  #call-voice { font-size: .91rem; }
+  #call-note { font-size: 1rem; }
+  .radio-list button { padding-inline: .45rem; font-size: .95rem; }
+}
 .contributor-list { border-top: 1px solid #94958f; }
 .contributor-entry {
   display: grid;
@@ -338,16 +462,12 @@
   border-bottom: 1px solid var(--rule);
 }
 .contributor-entry h3 { font-size: clamp(25px, 3vw, 42px); }
-.contributor-entry h3 a { text-decoration: none; }
-.contributor-entry h3 a:hover { color: var(--accent); }
-.contributor-entry h3 .icon { width: .85rem; height: .85rem; color: var(--accent); }
 .contributor-entry > p { max-width: 49ch; color: var(--muted); font-size: 1.05rem; }
 
 @media (max-width: 760px) {
   .collection-panel .section-head { align-items: flex-start; flex-direction: column; gap: .4rem; }
   .album-grid, .source-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .lab-study, .radio-inner, .table-pair { grid-template-columns: minmax(0, 1fr); }
-  .radio-inner .photo { max-width: 21rem; }
+  .lab-study, .table-pair { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 480px) {
   .album-grid, .notebook-plates, .notebook-entry > header, .contributor-entry { grid-template-columns: minmax(0, 1fr); }
