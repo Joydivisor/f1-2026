@@ -71,7 +71,7 @@ docs/season-preview.webp          README 封面预览
 
 - **赛事和技术**资料来自 Formula 1 官方赛果、赛事报道和视频，以及 FIA、车队和厂商的技术说明。[站内资料来源](https://joydivisor.github.io/f1-2026/#collection/results/credits)
 - **车队无线电**前四站的原话取自 Formula 1 官方赛报。其余 19 站按 [OpenF1](https://openf1.org/docs/#team-radio) 记录的 F1 Live Timing 文件名核对，播放器从 [F1Archive](https://f1archive.org/) 和 [TracingInsights](https://github.com/TracingInsights/2026) 读取录音。[分站通话](https://joydivisor.github.io/f1-2026/#collection/radio)
-- **摄影**来源包括 Formula 1 和 Audi Revolut F1 Team 的媒体资料库。相册卡片和大图预览均可在 Source 查看对应出处。[相册](https://joydivisor.github.io/f1-2026/#collection/album)
+- **摄影**来源包括 Formula 1 和 Audi Revolut F1 Team 的媒体资料库。Radio 的比利时站照片来自 [XPB / The Race](https://www.the-race.com/formula-1/why-ferrari-escaped-with-fine-for-hamilton-pitstop-error/)，拉斯维加斯站照片来自 [PlanetF1](https://www.planetf1.com/news/red-bull-las-vegas-isack-hadjar-failure-admission)。相册和 Radio 的大图预览均可在 Source 查看对应出处。[相册](https://joydivisor.github.io/f1-2026/#collection/album)
 - **字体**为 Tomorrow、Space Grotesk 与 IBM Plex Mono，许可文件随字体一同附上。[字体与许可](assets/fonts/)
 
 ## 部署
@@ -102,7 +102,7 @@ The small photographic impressions on the racing line use the credited photograp
 
 Roger Gong created the original English *2026 F1 Season Memory Book — Sequence Edition*. Joydivisor adapted the book for the web. This reading edition builds on the six original commits through `73dc4e1388258a5b4501f6ab852ef3554a0d4188`. [Original web edition](https://joydivisor.github.io/f1-2026/) · [Upstream repository](https://github.com/Joydivisor/f1-2026)
 
-- Race classifications, photographs and radio references are credited in the [archive](index.html#collection/results/credits), [photo album](index.html#collection/album) and [broadcast index](index.html#collection/radio). Photography includes material from Formula 1 and Audi Revolut F1 Team. Each enlarged photograph retains its source link.
+- Race classifications, photographs and radio references are credited in the [archive](index.html#collection/results/credits), [photo album](index.html#collection/album) and [broadcast index](index.html#collection/radio). Photography includes material from Formula 1, Audi Revolut F1 Team, [XPB / The Race](https://www.the-race.com/formula-1/why-ferrari-escaped-with-fine-for-hamilton-pitstop-error/) and [PlanetF1](https://www.planetf1.com/news/red-bull-las-vegas-isack-hadjar-failure-admission). Each enlarged photograph retains its source link.
 - The [engineering notebook](index.html#collection/engineering) pairs observational drawings and schematics with their reference images and sources. The interactive models are interpretive illustrations.
 - Tomorrow, Space Grotesk and IBM Plex Mono are bundled with their [font licenses](assets/fonts/). The responsive edition also bundles OFL-licensed subsets of Orbitron, Titillium Web, Noto Serif Display and Caveat. The racing-line edition uses the book’s original static Orbitron (800) and Caveat (500) outlines. These Latin web subsets are named Memory Book Display and Memory Book Hand, respectively. Cover lettering comes directly from the first print plate. Their licenses are in [the sequence font directory](assets/fonts/sequence/).
 - Original software, interface and documentation are licensed under [GPL-3.0-only](LICENSE). Photographs, original notebook plates, brand marks and fonts retain their respective rights and terms.

@@ -360,7 +360,7 @@
   text-wrap: balance;
 }
 #call-voice { margin-top: .8rem; color: var(--accent); font-weight: 600; }
-#call-photo { max-height: 12rem; object-fit: contain; }
+#call-photo { max-height: 12rem; aspect-ratio: auto 16 / 9; object-fit: contain; }
 #call-note { max-width: 64ch; font-size: 1.075rem; }
 .radio-player {
   display: flex;
@@ -447,6 +447,12 @@
 }
 @media (max-width: 530px) {
   .radio-lead { grid-template-columns: minmax(0, 1fr) minmax(0, 30%); gap: .65rem; }
+  .radio-lead .photo-frame::after {
+    inset: auto .2rem .2rem auto;
+    width: 1.25rem;
+    height: 1.25rem;
+    font-size: .85rem;
+  }
   #call-quote { font-size: clamp(21px, 5.9vw, 29px); }
   #call-voice { font-size: .91rem; }
   #call-note { font-size: 1rem; }

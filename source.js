@@ -165,11 +165,11 @@
     const image = item.image || report?.images[0]?.src || reference?.href;
     if (image) {
       const photo = add("img");
-      photo.alt = item.image ? item.title : report?.images[0]?.alt || reference?.querySelector("img")?.alt || title.textContent;
+      photo.alt = item.image ? item.alt || item.title : report?.images[0]?.alt || reference?.querySelector("img")?.alt || title.textContent;
       photo.src = image;
       photo.onerror = () => photo.remove();
     }
-    if (item.image && report) add("p", label(item)).className = "source-by";
+    if (item.image && report && item.title !== label(item)) add("p", label(item)).className = "source-by";
     if (report) {
       const speaker = report.round === 19 ? "Kimi Antonelli" : report.podium[0];
       add("blockquote", "“" + reactions[report.round - 1] + "”");
