@@ -27,7 +27,11 @@
                 sessionStorage.getItem(key + ".lights")) return;
           } catch {}
         }
-        document.documentElement.classList.add("grid-arrival");
+        const root = document.documentElement;
+        root.classList.add("grid-arrival");
+        // If the deferred opening never starts, reveal the static cover.
+        addEventListener("DOMContentLoaded", () => root.classList.remove("grid-arrival"), { once: true });
+        setTimeout(() => root.classList.remove("grid-arrival"), 3000);
       })();
     </script>
     <style>
@@ -38,14 +42,15 @@
     <link rel="stylesheet" href="icons.css" />
     <link rel="stylesheet" href="brand.css" />
     <link rel="stylesheet" href="line.css?edition=finish-print" />
+    <link rel="stylesheet" href="chapters.css?v=season-finish-reel" />
     <link rel="stylesheet" href="cover.css?edition=unified-collection" />
     <link rel="stylesheet" href="collection.css?v=radio-photos" />
     <link rel="stylesheet" href="photo-viewer.css?v=source" />
     <link rel="stylesheet" href="source.css?v=2" />
     <link rel="preload" href="assets/cover/lettering.svg" as="image" />
     <script defer src="assets/cover/portrait.js"></script>
-    <script defer src="cover.js?edition=windowed"></script>
     <script defer src="assets/sequence/book.js"></script>
+    <script defer src="assets/sequence/body-frames.js?v=season-finish-reel"></script>
     <script defer src="line-score.js?edition=finish-print"></script>
     <script defer src="source.js?v=2"></script>
     <script defer src="photo-viewer.js?v=source"></script>
@@ -53,8 +58,8 @@
     <script defer src="engineering.js?v=source"></script>
     <script defer src="collection.js?v=radio-source"></script>
     <script defer src="assets/circuit/silverstone.js"></script>
-    <script defer src="lap-camera.js?edition=finish-print"></script>
-    <script defer src="line.js?edition=radio-source"></script>
+    <script defer src="lap-camera.js?v=season-finish-reel"></script>
+    <script defer src="line.js?v=season-finish-reel"></script>
   </head>
   <body>
     <main id="runway" aria-label="The 2026 season">
@@ -126,23 +131,42 @@
             </button>
           </div>
         </section>
-        <figure id="finish-plates" hidden>
-          <div class="film-gate" aria-hidden="true">
-            <div class="film-transport">
-              <img data-plate="assets/album/p03-1.webp" alt="" />
-              <img data-plate="assets/album/p34-1.webp" alt="" />
-              <img data-plate="assets/album/p44-1.webp" alt="" />
-              <img data-plate="assets/album/p20-2.webp" alt="" />
-            </div>
-          </div>
-          <figcaption>The podium <span>Silverstone, 5 July 2026</span></figcaption>
-        </figure>
+        <div id="finish-memory" hidden aria-hidden="true">
+          <img data-shot="p03-1" data-beat="0 2.2 -3.0 -.006 .73" data-compact="assets/reel/p03-1-mobile.webp" data-wide="assets/photos/p03-1.webp" width="1440" height="621" style="--plate-ratio:2.318841" alt="" decoding="async">
+          <img data-shot="p04-1" data-beat="755 1.35 -3.50 .003 0.85" data-compact="assets/reel/p04-1-mobile.webp" data-wide="assets/photos/p04-1.webp" width="1440" height="1098" style="--plate-ratio:1.311475" alt="" decoding="async">
+          <img data-shot="p04-2" data-beat="1435 -2.0 -2.4 .004 .87" data-compact="assets/reel/p04-2-mobile.webp" data-wide="assets/photos/p04-2.webp" width="1000" height="763" style="--plate-ratio:1.310616" alt="" decoding="async">
+          <img data-shot="p09-1" data-beat="2047 2.1 -4.1 .003 .85" data-compact="assets/reel/p09-1-mobile.webp" data-wide="assets/photos/p09-1.webp" width="1440" height="552" style="--plate-ratio:2.608696" alt="" decoding="async">
+          <img data-shot="cc-antonelli-shanghai" data-beat="2605 -1.2 -5.2 -.004 .64" data-compact="assets/reel/cc-antonelli-shanghai-mobile.webp" data-wide="assets/reel/cc-antonelli-shanghai.webp" width="1600" height="1067" style="--plate-ratio:1.499531" alt="" decoding="async">
+          <img data-shot="p12-1" data-beat="3118 1.35 -3.50 .003 0.85" data-compact="assets/reel/p12-1-mobile.webp" data-wide="assets/photos/p12-1.webp" width="1440" height="552" style="--plate-ratio:2.608696" alt="" decoding="async">
+          <img data-shot="p14-1" data-beat="3593 -1.45 -3.25 -.003 0.85" data-compact="assets/reel/p14-1-mobile.webp" data-wide="assets/photos/p14-1.webp" width="1440" height="552" style="--plate-ratio:2.608696" alt="" decoding="async">
+          <img data-shot="p15-1" data-beat="4036 1.4 -2.5 .004 .90" data-compact="assets/reel/p15-1-mobile.webp" data-wide="assets/photos/p15-1.webp" width="1440" height="904" style="--plate-ratio:1.592920" alt="" decoding="async">
+          <img data-shot="p16-1" data-beat="4451 -1.45 -3.25 -.003 0.85" data-compact="assets/reel/p16-1-mobile.webp" data-wide="assets/photos/p16-1.webp" width="1125" height="1440" style="--plate-ratio:0.781250" alt="" decoding="async">
+          <img data-shot="p18-2" data-beat="4841 2.5 -3.6 -.003 .81" data-compact="assets/reel/p18-2-mobile.webp" data-wide="assets/photos/p18-2.webp" width="1440" height="831" style="--plate-ratio:1.732852" alt="" decoding="async">
+          <img data-shot="p19-1" data-beat="5209 -2.0 -3.0 .004 .83" data-compact="assets/reel/p19-1-mobile.webp" data-wide="assets/photos/p19-1.webp" width="1440" height="552" style="--plate-ratio:2.608696" alt="" decoding="async">
+          <img data-shot="audi-14800" data-beat="5558 1.2 -3.4 -.005 .75" data-compact="assets/reel/audi-14800-mobile.webp" data-wide="assets/reel/audi-14800.webp" width="1440" height="977" style="--plate-ratio:1.473900" alt="" decoding="async">
+          <img data-shot="p23-1" data-beat="5891 -1.8 -3.1 .004 .55" data-compact="assets/reel/p23-1-mobile.webp" data-wide="assets/photos/p23-1.webp" width="1440" height="904" style="--plate-ratio:1.592920" alt="" decoding="async">
+          <img data-shot="p25-1" data-beat="6210 1.35 -3.50 .003 0.85" data-compact="assets/reel/p25-1-mobile.webp" data-wide="assets/photos/p25-1.webp" width="1440" height="552" style="--plate-ratio:2.608696" alt="" decoding="async">
+          <img data-shot="p26-2" data-beat="6517 2.0 -3.7 -.004 .80" data-compact="assets/reel/p26-2-mobile.webp" data-wide="assets/photos/p26-2.webp" width="1440" height="568" style="--plate-ratio:2.535211" alt="" decoding="async">
+          <img data-shot="p27-1" data-beat="6813 1.35 -3.50 .003 0.85" data-compact="assets/reel/p27-1-mobile.webp" data-wide="assets/photos/p27-1.webp" width="1440" height="552" style="--plate-ratio:2.608696" alt="" decoding="async">
+          <img data-shot="p28-1" data-beat="7099 -1.45 -3.25 -.003 0.85" data-compact="assets/reel/p28-1-mobile.webp" data-wide="assets/photos/p28-1.webp" width="1125" height="1440" style="--plate-ratio:0.781250" alt="" decoding="async">
+          <img data-shot="p29-2" data-beat="7376 1.35 -3.50 .003 0.84" data-compact="assets/reel/p29-2-mobile.webp" data-wide="assets/photos/p29-2.webp" width="1000" height="564" style="--plate-ratio:1.773050" alt="" decoding="async">
+          <img data-shot="p30-1" data-beat="7646 -0.8 -3.5 .003 .88" data-compact="assets/reel/p30-1-mobile.webp" data-wide="assets/photos/p30-1.webp" width="1440" height="552" style="--plate-ratio:2.608696" alt="" decoding="async">
+          <img data-shot="p31-2" data-beat="7910 1.35 -3.50 .003 0.85" data-compact="assets/reel/p31-2-mobile.webp" data-wide="assets/photos/p31-2.webp" width="1440" height="617" style="--plate-ratio:2.333874" alt="" decoding="async">
+          <img data-shot="p34-1" data-beat="8169 1.0 -4.1 -.004 .71" data-compact="assets/reel/p34-1-mobile.webp" data-wide="assets/photos/p34-1.webp" width="1440" height="552" style="--plate-ratio:2.608696" alt="" decoding="async">
+          <img data-shot="p36-1" data-beat="8424 -1.5 -3.8 .003 .68" data-compact="assets/reel/p36-1-mobile.webp" data-wide="assets/photos/p36-1.webp" width="1440" height="975" style="--plate-ratio:1.476923" alt="" decoding="async">
+          <img data-shot="p38-1" data-beat="8675 1.8 -3.1 -.004 .80" data-compact="assets/reel/p38-1-mobile.webp" data-wide="assets/photos/p38-1.webp" width="1440" height="614" style="--plate-ratio:2.345277" alt="" decoding="async">
+          <img data-shot="p40-3" data-beat="8922 -1.5 -2.8 .004 .80" data-compact="assets/reel/p40-3-mobile.webp" data-wide="assets/photos/p40-3.webp" width="970" height="1000" style="--plate-ratio:0.970000" alt="" decoding="async">
+          <img data-shot="p42-1" data-beat="9166 1.2 -3.9 -.003 .76" data-compact="assets/reel/p42-1-mobile.webp" data-wide="assets/photos/p42-1.webp" width="1440" height="667" style="--plate-ratio:2.158921" alt="" decoding="async">
+          <img data-shot="p44-1" data-beat="9407 1.35 -3.50 .003 0.85" data-compact="assets/reel/p44-1-mobile.webp" data-wide="assets/photos/p44-1.webp" width="1440" height="552" style="--plate-ratio:2.608696" alt="" decoding="async">
+          <img data-shot="p44-2" data-beat="9645 1.8 -2.8 .002 .81" data-compact="assets/reel/p44-2-mobile.webp" data-wide="assets/photos/p44-2.webp" width="1000" height="564" style="--plate-ratio:1.773050" alt="" decoding="async">
+          <img data-shot="p20-2" data-beat="10190 1.1 -3.3 .000 .72" data-compact="assets/reel/p20-2-mobile.webp" data-wide="assets/photos/p20-2.webp" width="1440" height="691" style="--plate-ratio:2.083936" alt="" decoding="async">
+        </div>
         <section id="lap-caption" hidden aria-labelledby="lap-name">
-          <p class="eyebrow">The circuit you just traced</p>
+          <p class="eyebrow">The line you drove</p>
           <h2 id="lap-name">Silverstone<span>.</span></h2>
           <p class="lap-distance">5.891 km <i> / </i> 18 turns <i> / </i> Clockwise</p>
-          <p class="lap-result">British Grand Prix · 5 July 2026</p>
-          <p class="lap-drivers"><b>01</b> Charles Leclerc <b>03</b> Lewis Hamilton</p>
+          <p class="lap-result">Leclerc <b>P1</b> <i> / </i> Hamilton <b>P3</b></p>
+          <p class="lap-credits"><a href="assets/reel/CREDITS.md">Reel photo credits</a></p>
         </section>
         <button id="ending" hidden class="word">
           Open your collection <span>⟶</span>

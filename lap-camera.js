@@ -30,8 +30,8 @@ window.createLapCamera = function ({
     y0 = Math.min(...ys),
     y1 = Math.max(...ys);
   const plot = mobile
-    ? { x: 0.50 * w, y: 0.235 * h, w: 0.75 * w, h: 0.255 * h }
-    : { x: 0.295 * w, y: 0.355 * h, w: 0.45 * w, h: 0.41 * h };
+    ? { x: 0.50 * w, y: 0.421 * h, w: 0.83 * w, h: 0.49 * h }
+    : { x: 0.53 * w, y: 0.445 * h, w: 0.75 * w, h: 0.64 * h };
   const fit = Math.min(plot.w / (x1 - x0), plot.h / (y1 - y0));
   const gateScreen = {
     x: plot.x - ((x0 + x1) * fit) / 2,
@@ -83,15 +83,15 @@ window.createLapCamera = function ({
     const eye = pose(scroll + anchor, anchor);
     return { x: eye.x - scroll, y: eye.y };
   }
-  function frame(distance, anchor, reveal) {
+  function frame(distance, anchor, reveal, lens) {
     const eye = pose(distance, anchor);
-    const angle = finalAngle * reveal,
+    const angle = finalAngle * reveal + (lens?.bank||0),
       c = Math.cos(angle),
       s = Math.sin(angle);
-    const zoom = Math.exp(Math.log(fit / unit) * reveal);
+    const zoom = Math.exp(Math.log(fit / unit) * reveal) * (lens?.zoom||1);
     const car = world(distance);
-    const ax = mix(car.x - eye.x, gateScreen.x, reveal);
-    const ay = mix(car.y - eye.y, gateScreen.y, reveal);
+    const ax = mix(car.x - eye.x, gateScreen.x, reveal) + (lens?.dx||0);
+    const ay = mix(car.y - eye.y, gateScreen.y, reveal) + (lens?.dy||0);
     const tx = ax - zoom * (c * car.x - s * car.y),
       ty = ay - zoom * (s * car.x + c * car.y);
     const cssMatrix = `matrix(${c * zoom},${s * zoom},${-s * zoom},${c * zoom},${tx},${ty})`;
@@ -119,9 +119,13 @@ window.createLapCamera = function ({
           ctx.lineTo(p.x, p.y);
         }
       }
-      for (let i = 0; i < stations.length; i++) {
-        if (stations[i] <= from) continue;
-        if (stations[i] >= to) break;
+      let lo = 0, hi = stations.length;
+      while (lo < hi) {
+        const mid = (lo + hi) >>> 1;
+        if (stations[mid] <= from) lo = mid + 1;
+        else hi = mid;
+      }
+      for (let i = lo; i < stations.length && stations[i] < to; i++) {
         p = project(vertices[i]);
         ctx.lineTo(p.x, p.y);
       }
